@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام متابعة استلام ملفات الطلاب الجدد — جامعة اللوتس</title>
+  
+  <!-- خط Cairo من Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  
+  <!-- المكتبات: SheetJS, Chart.js, Firebase 10 Compat -->
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <!-- Firebase Compat Scripts -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+  
+  <!-- التنسيقات الرئيسية العصرية -->
+  <link rel="stylesheet" href="css/style.css?v=3.6.1">
+</head>
+<body>
+
+  <!-- رأس الصفحة الثابت والذكي (Header) -->
+  <header class="main-header">
+    <div class="header-content">
+      
+      <!-- شعار واسم الجامعة الرسمي مع توقيع المهندس الفاخر -->
+      <div class="brand-badge-wrap">
+        <div class="brand-logo-container" title="جامعة اللوتس بمحافظة المنيا — Lotus University in Minya">
+          <img src="assets/lotus_logo.png" alt="شعار جامعة اللوتس" class="brand-logo-img">
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1 class="brand-uni-title">
+              <span class="uni-name-main">جامعة اللوتس</span>
+              <span class="uni-name-dept">إدارة شؤون الطلاب</span>
+            </h1>
+            <div class="engineer-badge" title="منظومة متطورة فائقة الذكاء — إشراف وتصميم: م. بولس سمير">
+              <span class="eng-icon">⚡</span>
+              <span class="eng-label">تصميم م. بولس سمير</span>
+            </div>
+          </div>
+          <p class="brand-system-desc">
+            <span class="desc-dot"></span>
+            منظومة متابعة واستلام ملفات الطلاب الجدد
+          </p>
+        </div>
+      </div>
+
+      <!-- محول التبويبات الرئيسي العصري بإطارات لونية متمايزة -->
+      <nav class="header-main-tabs" aria-label="تبويبات النظام">
+        <button type="button" class="main-tab-btn tab-reception active" id="tab-nav-reception" data-view="reception">
+          <span class="main-tab-icon">🗂️</span>
+          <span>استلام وفحص الملفات</span>
+        </button>
+        <button type="button" class="main-tab-btn tab-reports" id="tab-nav-reports" data-view="reports">
+          <span class="main-tab-icon">📊</span>
+          <span>التقارير والإحصائيات الشاملة</span>
+          <span class="tab-badge-pulse" id="reports-tab-badge">شامل</span>
+        </button>
+      </nav>
+
+      <!-- إحصائيات سريعة ذكية في المنتصف -->
+      <div class="header-stats-bar">
+        <div class="h-stat total" id="card-filter-total" title="عرض إجمالي الطلاب">
+          <span class="h-stat-icon">👥</span>
+          <div class="h-stat-data">
+            <span class="h-stat-label">الإجمالي</span>
+            <strong id="stat-total-count">0</strong>
+          </div>
+        </div>
+        <div class="h-stat-divider"></div>
+        <div class="h-stat completed" id="card-filter-completed" title="عرض المكتملين فقط">
+          <span class="h-stat-icon">🟢</span>
+          <div class="h-stat-data">
+            <span class="h-stat-label">مكتمل</span>
+            <strong id="stat-completed-count">0</strong>
+          </div>
+          <small id="stat-completed-percent" class="h-stat-pct">0%</small>
+        </div>
+        <div class="h-stat-divider"></div>
+        <div class="h-stat incomplete" id="card-filter-incomplete" title="عرض أصحاب النواقص">
+          <span class="h-stat-icon">🟡</span>
+          <div class="h-stat-data">
+            <span class="h-stat-label">ناقص</span>
+            <strong id="stat-incomplete-count">0</strong>
+          </div>
+          <small id="stat-incomplete-percent" class="h-stat-pct">0%</small>
+        </div>
+        <div class="h-stat-divider"></div>
+        <div class="h-stat empty" id="card-filter-not-started" title="عرض من لم يسلّموا">
+          <span class="h-stat-icon">⚪</span>
+          <div class="h-stat-data">
+            <span class="h-stat-label">لم يسلّم</span>
+            <strong id="stat-empty-count">0</strong>
+          </div>
+          <small id="stat-empty-percent" class="h-stat-pct">0%</small>
+        </div>
+        <div class="h-stat-divider"></div>
+        <div class="h-stat males" id="card-filter-males" title="عرض الذكور (بنين)">
+          <span class="h-stat-icon">👨</span>
+          <div class="h-stat-data">
+            <span class="h-stat-label">ذكور</span>
+            <strong id="stat-males-count">0</strong>
+          </div>
+          <small id="stat-males-percent" class="h-stat-pct">0%</small>
+        </div>
+        <div class="h-stat-divider"></div>
+        <div class="h-stat females" id="card-filter-females" title="عرض الإناث (بنات)">
+          <span class="h-stat-icon">👩</span>
+          <div class="h-stat-data">
+            <span class="h-stat-label">إناث</span>
+            <strong id="stat-females-count">0</strong>
+          </div>
+          <small id="stat-females-percent" class="h-stat-pct">0%</small>
+        </div>
+      </div>
+
+      <!-- إجراءات وأزرار النظام العلوية: أيقونات تفاعلية فخمة وجذابة -->
+      <div class="header-actions">
+        <button id="backup-system-btn" class="btn btn-header btn-backup" data-tooltip="نسخة احتياطية (JSON)" title="تصدير وعمل نسخة احتياطية شاملة لكافة بيانات وإعدادات النظام (ملف JSON)" aria-label="نسخة احتياطية">
+          <span class="btn-hdr-icon">💾</span>
+        </button>
+        <button id="export-excel-btn" class="btn btn-header btn-excel" data-tooltip="تصدير كشف Excel" title="تصدير كشف الطلاب الحالي المفلتر إلى ملف Excel منسق" aria-label="تصدير Excel">
+          <span class="btn-hdr-icon">📊</span>
+        </button>
+        <button id="print-report-btn" class="btn btn-header btn-print" data-tooltip="طباعة تقرير رسمي" title="طباعة الكشف المعروض حالياً كتقرير رسمي منسق" aria-label="طباعة">
+          <span class="btn-hdr-icon">🖨️</span>
+        </button>
+        <button id="toggle-view-btn" class="btn btn-header btn-admin" data-tooltip="الإدارة والإعدادات" title="فتح لوحة الإدارة والإعدادات الشاملة" aria-label="الإعدادات">
+          <span class="btn-hdr-icon">⚙️</span>
+        </button>
+        <button id="theme-toggle-btn" class="btn-icon-mode" data-tooltip="تبديل الوضع (ليلي / نهاري)" title="التبديل بين الوضع الليلي والنهاري" aria-label="تبديل الوضع">
+          <span id="theme-icon">🌙</span>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- جسم التطبيق الرئيسي بنظام الشاشة المنقسمة (Split View - شاشة الاستلام والفحص) -->
+  <main class="app-split-container" id="view-reception">
+
+    <!-- ==================== الجانب الأيمن: قائمة الطلاب والفلترة السريعة (Master Panel) ==================== -->
+    <aside class="split-master-panel">
+      
+      <!-- 1. صندوق البحث السريع والذكي -->
+      <div class="master-search-box">
+        <div class="search-input-group">
+          <span class="search-ico">🔍</span>
+          <input type="text" id="student-search-input" placeholder="ابحث باسم الطالب، الكود، الرقم القومي، أو الهاتف..." autocomplete="off">
+          <button type="button" id="search-clear-btn" class="clear-ico" title="مسح البحث">✕</button>
+        </div>
+      </div>
+
+      <!-- 2. فلاتر التصفية السريعة (Chips) -->
+      <div class="master-quick-chips">
+        <button type="button" class="quick-chip active" data-status="all" id="chip-filter-all">
+          <span>📁 الكل</span>
+          <span class="chip-count" id="chip-count-all">0</span>
+        </button>
+        <button type="button" class="quick-chip" data-status="incomplete" id="chip-filter-incomplete">
+          <span>🟡 ناقص</span>
+          <span class="chip-count" id="chip-count-incomplete">0</span>
+        </button>
+        <button type="button" class="quick-chip" data-status="empty" id="chip-filter-empty">
+          <span>⚪ لم يسلّم</span>
+          <span class="chip-count" id="chip-count-empty">0</span>
+        </button>
+        <button type="button" class="quick-chip" data-status="completed" id="chip-filter-completed">
+          <span>🟢 مكتمل</span>
+          <span class="chip-count" id="chip-count-completed">0</span>
+        </button>
+      </div>
+
+      <!-- 3. فلاتر تفصيلية إضافية (الكلية والمستند الناقص) -->
+      <div class="master-advanced-filters">
+        <!-- صف اختيار وتصفية الكلية بعرض كامل لمنع اقتطاع الاسم من اليمين -->
+        <div class="filter-box-row faculty-box">
+          <label for="user-wa-faculty-filter" class="filter-box-label">
+            <span class="fb-icon">🏛️</span>
+            <span>تصفية بحسب الكلية:</span>
+          </label>
+          <div class="filter-box-control">
+            <select id="user-wa-faculty-filter" class="select-filter select-faculty" title="تصفية حسب الكلية">
+              <option value="all">🏛️ كل الكليات (عرض جميع الكليات)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- صف تصفية المستند الناقص بعرض كامل مع زر التفريغ -->
+        <div class="filter-box-row missing-box">
+          <label for="user-wa-missing-item-filter" class="filter-box-label">
+            <span class="fb-icon">📋</span>
+            <span>تصفية بحسب المستند الناقص:</span>
+          </label>
+          <div class="filter-box-control-split">
+            <select id="user-wa-missing-item-filter" class="select-filter select-missing" title="تصفية حسب مستند ناقص معين">
+              <option value="all">📋 كل المستندات (بدون تقييد بنقص)</option>
+            </select>
+            <button type="button" id="reset-filters-btn" class="btn-reset-filters" title="تفريغ وإلغاء جميع الفلاتر">
+              <span>↺</span>
+              <span>تفريغ</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. شريط عدد النتائج المعروضة حالياً -->
+      <div class="master-results-bar">
+        <span>المعروض: <strong id="visible-students-count">0</strong> طالب</span>
+        <span id="filter-active-indicator" class="filter-active-tag" style="display: none;">مفلتر</span>
+      </div>
+
+      <!-- 5. قائمة الطلاب القابلة للتمرير السريع والمريح -->
+      <div class="master-students-list" id="students-master-list">
+        <!-- تُبنى كروت الطلاب ديناميكياً هنا بسرعة البرق -->
+      </div>
+
+    </aside>
+
+    <!-- ==================== الجانب الأيسر: مساحة فحص واستلام الملف والإجراءات (Detail Panel) ==================== -->
+    <section class="split-detail-panel">
+      
+      <!-- حالة عدم اختيار طالب (Minimal Clean Placeholder without Welcoming Sentences) -->
+      <div id="no-student-placeholder" class="detail-placeholder-card">
+        <div class="placeholder-graphic">🗂️</div>
+        <p class="placeholder-clean-msg">يرجى تحديد طالب من القائمة الجانبية لبدء فحص وتدقيق الملف</p>
+      </div>
+
+      <!-- بطاقة فحص واستلام الملف للطالب المختار (Workstation Card) -->
+      <div id="student-workstation-card" class="student-workstation" style="display: none;">
+        
+        <!-- 1. مركز هوية وبيانات وتواصل الطالب (Student Identity, Metrics & Communication Hub) -->
+        <div class="ws-student-hub">
+          
+          <!-- أ. شريط أدوات ترويسة البطاقة -->
+          <div class="hub-header-bar">
+            <div class="section-title-badge blue-badge">
+              <span class="st-icon">🎓</span>
+              <span>بيانات الطالب</span>
+            </div>
+            <!-- أدوات إضافية أعلى البطاقة -->
+            <div class="ws-header-tools">
+              <button type="button" id="card-copy-all-btn" class="btn-tool copy-tool" title="نسخ كافة بيانات الطالب الأساسية (الاسم، الكود، الرقم القومي، الكلية، الهواتف)">
+                <span>📋 نسخ كافة البيانات</span>
+              </button>
+              <button type="button" id="card-print-receipt-btn" class="btn-tool" title="طباعة إيصال استلام ملف رسمي للطالب">
+                <span>🖨️ إيصال استلام</span>
+              </button>
+              <button type="button" id="card-edit-student-btn" class="btn-tool" title="تعديل بيانات الطالب">
+                <span>✏️ تعديل</span>
+              </button>
+              <button type="button" id="card-delete-student-btn" class="btn-tool danger" title="حذف الطالب نهائياً من النظام">
+                <span>🗑️ حذف</span>
+              </button>
+              <button type="button" id="close-detail-btn" class="btn-tool close" title="إغلاق البطاقة">✕</button>
+            </div>
+          </div>
+
+          <!-- ب. هوية الطالب الرئيسية (الأفاتار، الاسم، وحالة الملف) -->
+          <div class="hub-profile-hero">
+            <div class="ws-avatar" id="card-avatar">🎓</div>
+            <div class="hub-hero-details">
+              <div class="hub-hero-name-row">
+                <div class="name-copy-wrap">
+                  <h2 id="card-student-name" class="ws-student-name copyable-val" title="انقر لنسخ اسم الطالب">اسم الطالب</h2>
+                  <button type="button" class="btn-copy-chip" id="copy-student-name-btn" title="نسخ اسم الطالب الكامل">
+                    <span class="copy-ico">📋</span>
+                    <span>نسخ</span>
+                  </button>
+                </div>
+                <div class="ws-status-badge-wrap">
+                  <span id="card-student-gender-badge" class="status-pill gender-badge" style="display: none;">👨 ذكر</span>
+                  <span id="card-student-current-status" class="status-pill empty">⚪ لم يسلّم بعد</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ج. شبكة كروت البيانات الأربعة الفخمة (الكود، الكلية، الرقم القومي، موعد تسليم الكلية) -->
+          <div class="hub-metrics-grid">
+            <div class="metric-card code-card" id="metric-card-code">
+              <div class="metric-card-header">
+                <div class="metric-header-title-wrap">
+                  <span class="metric-icon">📌</span>
+                  <span class="metric-title">كود الطالب:</span>
+                </div>
+                <button type="button" class="btn-copy-mini" id="copy-student-code-btn" title="نسخ كود الطالب" aria-label="نسخ كود الطالب">📋</button>
+              </div>
+              <strong id="card-student-code" class="metric-value copyable-val" title="انقر لنسخ كود الطالب">---</strong>
+            </div>
+
+            <div class="metric-card faculty-card" id="metric-card-faculty">
+              <div class="metric-card-header">
+                <div class="metric-header-title-wrap">
+                  <span class="metric-icon">🏛️</span>
+                  <span class="metric-title">الكلية:</span>
+                </div>
+                <button type="button" class="btn-copy-mini" id="copy-student-faculty-btn" title="نسخ الكلية" aria-label="نسخ الكلية">📋</button>
+              </div>
+              <strong id="card-student-faculty" class="metric-value copyable-val" title="انقر لنسخ الكلية">---</strong>
+            </div>
+
+            <div class="metric-card nid-card" id="metric-card-national-id">
+              <div class="metric-card-header">
+                <div class="metric-header-title-wrap">
+                  <span class="metric-icon">🪪</span>
+                  <span class="metric-title">الرقم القومي:</span>
+                </div>
+                <button type="button" class="btn-copy-mini" id="copy-student-nid-btn" title="نسخ الرقم القومي (14 رقم)" aria-label="نسخ الرقم القومي">📋</button>
+              </div>
+              <strong id="card-student-national-id" class="metric-value copyable-val" title="انقر لنسخ الرقم القومي (14 رقم)">---</strong>
+            </div>
+
+            <div class="metric-card deadline-card">
+              <div class="metric-card-header">
+                <div class="metric-header-title-wrap">
+                  <span class="metric-icon">📅</span>
+                  <span class="metric-title">موعد تسليم الكلية:</span>
+                </div>
+              </div>
+              <strong id="card-student-deadline" class="metric-value">---</strong>
+            </div>
+          </div>
+
+          <!-- د. مركز التواصل والمراسلة الفورية المنسق (واتساب الطالب وولي الأمر بتنسيق موحد جميل) -->
+          <div class="hub-whatsapp-section">
+            <div class="section-title-badge teal-badge">
+              <span class="st-icon">💬</span>
+              <span>واتساب الطالب وولي الأمر</span>
+            </div>
+
+            <div class="hub-whatsapp-cards-grid">
+              <!-- كارت واتساب الطالب -->
+              <div class="wa-contact-card student-wa-card">
+                <div class="wa-card-top">
+                  <div class="wa-target-badge student-badge">
+                    <span class="wa-icon">📱</span>
+                    <span>هاتف الطالب (واتساب)</span>
+                  </div>
+                  <div class="wa-phone-copy-wrap">
+                    <strong id="card-student-phone" class="wa-phone-number copyable-val" dir="ltr" title="انقر لنسخ رقم الطالب">---</strong>
+                    <button type="button" class="btn-copy-mini" id="copy-student-phone-btn" title="نسخ رقم هاتف الطالب">📋</button>
+                  </div>
+                </div>
+
+                <div class="wa-card-status-row">
+                  <div class="wa-status-pill-wrap">
+                    <span class="wa-status-dot"></span>
+                    <span id="ws-student-wa-status" class="wa-status-text">لم يُرسل بعد</span>
+                  </div>
+                  <button type="button" id="undo-student-wa-btn" class="btn-undo-wa" title="تراجع: إلغاء تم الإرسال وإعادة التعيين كـ لم يُرسل" style="display: none;">
+                    ↩️ تراجع (لم يُرسل)
+                  </button>
+                </div>
+
+                <button type="button" id="open-wa-direct-btn" class="btn btn-whatsapp-action student-action" title="إرسال رسالة واتساب منسقة للطالب">
+                  <span class="btn-wa-icon">💬</span>
+                  <span>إرسال واتساب الطالب</span>
+                </button>
+              </div>
+
+              <!-- كارت واتساب ولي الأمر -->
+              <div class="wa-contact-card parent-wa-card">
+                <div class="wa-card-top">
+                  <div class="wa-target-badge parent-badge">
+                    <span class="wa-icon">👨‍👩‍👦</span>
+                    <span>هاتف ولي الأمر (واتساب)</span>
+                  </div>
+                  <div class="wa-phone-copy-wrap">
+                    <strong id="card-parent-phone" class="wa-phone-number copyable-val" dir="ltr" title="انقر لنسخ رقم ولي الأمر">---</strong>
+                    <button type="button" class="btn-copy-mini" id="copy-parent-phone-btn" title="نسخ رقم ولي الأمر">📋</button>
+                  </div>
+                </div>
+
+                <div class="wa-card-status-row">
+                  <div class="wa-status-pill-wrap">
+                    <span class="wa-status-dot"></span>
+                    <span id="ws-parent-wa-status" class="wa-status-text">لم يُرسل بعد</span>
+                  </div>
+                  <button type="button" id="undo-parent-wa-btn" class="btn-undo-wa" title="تراجع: إلغاء تم الإرسال وإعادة التعيين كـ لم يُرسل" style="display: none;">
+                    ↩️ تراجع (لم يُرسل)
+                  </button>
+                </div>
+
+                <button type="button" id="open-parent-wa-direct-btn" class="btn btn-whatsapp-action parent-action" title="إرسال رسالة واتساب منسقة لولي الأمر">
+                  <span class="btn-wa-icon">💬</span>
+                  <span>إرسال واتساب ولي الأمر</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 3. منطقة فحص مستندات الملف (The Core Checklist) -->
+        <div class="ws-checklist-section">
+          
+          <div class="checklist-section-header">
+            <div class="cl-title-wrap">
+              <span class="cl-guide-text">💡 انقر على أي مستند لتبديل حالته بين [ ✅ مُستلَم ] و [ ⚠️ ناقص ]</span>
+            </div>
+            
+            <!-- أزرار الإنجاز السريع بنقرة واحدة -->
+            <div class="cl-quick-buttons">
+              <button type="button" id="btn-quick-all-delivered" class="btn btn-success btn-xs" title="تحديد جميع المستندات كمستلمة بنقرة واحدة">
+                ✅ استلام كل الأوراق
+              </button>
+              <button type="button" id="btn-quick-all-missing" class="btn btn-warning btn-xs" title="تحديد جميع المستندات كناقصة بنقرة واحدة">
+                ⚠️ كل الأوراق ناقصة
+              </button>
+            </div>
+          </div>
+
+          <!-- شريط ملخص أعداد المستندات -->
+          <div id="checklist-summary-count" class="checklist-pills-bar">
+            <!-- يُبنى ديناميكياً -->
+          </div>
+
+          <!-- شبكة المستندات التفاعلية -->
+          <div id="dynamic-checklist-grid" class="modern-checklist-grid">
+            <!-- تُبنى المستندات بأزرار واضحة: [ ✅ مُستلَم ] / [ ⚠️ ناقص ] -->
+          </div>
+
+        </div>
+
+        <!-- 4. شريط الحفظ والاعتماد النهائي (Footer Action Bar) -->
+        <div class="ws-footer-bar">
+          <div class="section-title-badge slate-badge">
+            <span class="st-icon">💾</span>
+            <span>اعتماد وتأكيد حالة الملف:</span>
+          </div>
+          <div class="ws-footer-content-row">
+            <div class="ws-status-summary">
+              <div id="overall-status-chip" class="status-chip empty">⚪ لم يسلّم بعد</div>
+              <div id="auto-save-status" class="save-status-msg">
+                <span>● اضغط زر الحفظ لاعتماد حالة الملف في قاعدة البيانات</span>
+              </div>
+            </div>
+
+            <div class="ws-actions-group">
+              <button type="button" id="force-save-btn" class="btn btn-primary btn-save" title="تأكيد وحفظ حالة الملف">
+                <span>💾 حفظ وتأكيد حالة الملف</span>
+              </button>
+              <button type="button" id="reset-not-received-btn" class="btn btn-outline btn-sm" title="إعادة تعيين كـ لم يسلّم بعد">
+                <span>⚪ تعيين كـ لم يسلّم بعد</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ==================== تبويب التقارير الشاملة والإحصائيات (Reports & Analytics View) ==================== -->
+  <section class="app-reports-container" id="view-reports" style="display: none;">
+    <div class="reports-inner-layout">
+      
+      <!-- 1. شريط عنوان التقرير والإجراءات الرئيسية الفاخر -->
+      <div class="reports-header-panel">
+        <div class="reports-title-area">
+          <div class="reports-logo-box" title="جامعة اللوتس بمحافظة المنيا">
+            <img src="assets/lotus_logo.png" alt="شعار جامعة اللوتس" class="reports-logo-img">
+          </div>
+          <div class="reports-title-text-wrap">
+            <div class="reports-title-row">
+              <h2 class="reports-main-h2">
+                <span class="rep-brand-pill">جامعة اللوتس</span>
+                <span>منظومة التقارير الشاملة واستخراج البيانات</span>
+              </h2>
+              <span class="engineer-tag">⚡ تصميم م. بولس سمير</span>
+            </div>
+            <p class="reports-sub-caption">فلترة متقدمة وشاملة حسب حالة الملف، النواقص، الكلية، وحالة المراسلة — تقارير قابلة للطباعة والتصدير الفوري</p>
+          </div>
+        </div>
+
+        <!-- أزرار وأيقونات الإجراءات (تصدير إكسيل والطباعة وتفريغ الفلاتر) في نفس الجزء -->
+        <div class="reports-actions-group">
+          <button type="button" id="report-print-stats-btn" class="btn-rep-action btn-rep-print-stats" data-tooltip="طباعة تقرير الإحصائيات الشاملة والمجمعة للجامعة" title="طباعة تقرير إحصائي رسمي شامل لكافة الكليات والنوع والملفات" aria-label="طباعة الإحصائيات الشاملة">
+            <span class="rep-btn-icon">📑</span>
+            <span class="rep-btn-label">طباعة الإحصائيات الشاملة</span>
+          </button>
+          <button type="button" id="report-faculty-excel-btn" class="btn-rep-action btn-rep-fac-excel" data-tooltip="تصدير جدول إحصائيات الكليات إلى Excel" title="تصدير جدول إحصائيات الكليات والنوع إلى ملف Excel مجمع" aria-label="تصدير إحصائيات الكليات Excel">
+            <span class="rep-btn-icon">🏛️</span>
+            <span class="rep-btn-label">إحصائيات الكليات (Excel)</span>
+          </button>
+          <button type="button" id="report-print-btn" class="btn-rep-action btn-rep-print" data-tooltip="طباعة كشف الطلاب التفصيلي المفلتر" title="طباعة كشف منسق ونظيف للجداول والبيانات الحالية بناءً على الفلترة" aria-label="طباعة كشف الطلاب">
+            <span class="rep-btn-icon">🖨️</span>
+            <span class="rep-btn-label">طباعة كشف الطلاب</span>
+          </button>
+          <button type="button" id="report-excel-btn" class="btn-rep-action btn-rep-excel" data-tooltip="تصدير بيانات التقرير المفلترة إلى Excel" title="تصدير كشف التقرير المفلتر إلى Excel" aria-label="تصدير Excel">
+            <span class="rep-btn-icon">📊</span>
+            <span class="rep-btn-label">كشف الطلاب (Excel)</span>
+          </button>
+          <button type="button" id="report-reset-filters-btn" class="btn-rep-action btn-rep-reset" data-tooltip="إعادة ضبط وتفريغ كافة الفلاتر" title="إعادة تعيين جميع فلاتر التقرير" aria-label="تفريغ الفلاتر">
+            <span class="rep-btn-icon">↺</span>
+            <span class="rep-btn-label">تفريغ الفلاتر</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. بطاقات المؤشرات والإحصائيات السريعة (KPI Summary) -->
+      <div class="reports-kpi-grid">
+        <div class="kpi-card total">
+          <div class="kpi-icon">👥</div>
+          <div class="kpi-info">
+            <span class="kpi-label">إجمالي الطلاب بالتقرير</span>
+            <strong id="rep-kpi-total" class="kpi-val">0</strong>
+            <span class="kpi-sub">طالب مطابق للفلترة الحالية</span>
+          </div>
+        </div>
+        <div class="kpi-card completed">
+          <div class="kpi-icon">🟢</div>
+          <div class="kpi-info">
+            <span class="kpi-label">ملفات مكتملة 100%</span>
+            <strong id="rep-kpi-completed" class="kpi-val">0</strong>
+            <div class="kpi-progress-bar"><div id="rep-kpi-completed-bar" class="kpi-bar-fill completed" style="width: 0%;"></div></div>
+            <span id="rep-kpi-completed-pct" class="kpi-sub">0% من الإجمالي</span>
+          </div>
+        </div>
+        <div class="kpi-card incomplete">
+          <div class="kpi-icon">🟡</div>
+          <div class="kpi-info">
+            <span class="kpi-label">ملفات بها نواقص</span>
+            <strong id="rep-kpi-incomplete" class="kpi-val">0</strong>
+            <div class="kpi-progress-bar"><div id="rep-kpi-incomplete-bar" class="kpi-bar-fill incomplete" style="width: 0%;"></div></div>
+            <span id="rep-kpi-incomplete-pct" class="kpi-sub">0% من الإجمالي</span>
+          </div>
+        </div>
+        <div class="kpi-card empty">
+          <div class="kpi-icon">⚪</div>
+          <div class="kpi-info">
+            <span class="kpi-label">لم يسلّموا بعد</span>
+            <strong id="rep-kpi-empty" class="kpi-val">0</strong>
+            <div class="kpi-progress-bar"><div id="rep-kpi-empty-bar" class="kpi-bar-fill empty" style="width: 0%;"></div></div>
+            <span id="rep-kpi-empty-pct" class="kpi-sub">0% من الإجمالي</span>
+          </div>
+        </div>
+        <div class="kpi-card males">
+          <div class="kpi-icon">👨</div>
+          <div class="kpi-info">
+            <span class="kpi-label">الطلاب الذكور (بنين)</span>
+            <strong id="rep-kpi-males" class="kpi-val">0</strong>
+            <div class="kpi-progress-bar"><div id="rep-kpi-males-bar" class="kpi-bar-fill males" style="width: 0%;"></div></div>
+            <span id="rep-kpi-males-pct" class="kpi-sub">0% من الإجمالي</span>
+          </div>
+        </div>
+        <div class="kpi-card females">
+          <div class="kpi-icon">👩</div>
+          <div class="kpi-info">
+            <span class="kpi-label">الطالبات الإناث (بنات)</span>
+            <strong id="rep-kpi-females" class="kpi-val">0</strong>
+            <div class="kpi-progress-bar"><div id="rep-kpi-females-bar" class="kpi-bar-fill females" style="width: 0%;"></div></div>
+            <span id="rep-kpi-females-pct" class="kpi-sub">0% من الإجمالي</span>
+          </div>
+        </div>
+        <div class="kpi-card rate">
+          <div class="kpi-icon">📈</div>
+          <div class="kpi-info">
+            <span class="kpi-label">نسبة الإنجاز العامة</span>
+            <strong id="rep-kpi-rate" class="kpi-val">0%</strong>
+            <div class="kpi-progress-bar"><div id="rep-kpi-rate-bar" class="kpi-bar-fill rate" style="width: 0%;"></div></div>
+            <span id="rep-kpi-rate-sub" class="kpi-sub">استيفاء تام للملفات</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2.5. قسم جدول إحصائيات الكليات المجمعة والنوع (Faculty Master Analytics Table) -->
+      <div class="reports-faculty-stats-card" id="rep-faculty-stats-section">
+        <div class="rfs-header">
+          <div class="rfs-title-box">
+            <div class="rfs-icon">🏛️</div>
+            <div>
+              <div class="rfs-title-row">
+                <h3 class="rfs-title">إحصائيات الكليات المجمعة ونسب الإنجاز والنوع (ذكور / إناث)</h3>
+                <span class="rfs-badge-count" id="rep-faculty-count-badge">0 كلية</span>
+              </div>
+              <p class="rfs-subtitle">بيان تحليلي شامل لكل كلية: العدد الكلي، الملفات المكتملة، النواقص، غير المستلمين، حصر الذكور والإناث، ونسب الإنجاز</p>
+            </div>
+          </div>
+          <div class="rfs-actions">
+            <button type="button" id="rep-print-faculty-table-btn" class="btn-rep-action btn-rep-print" title="طباعة تقرير إحصائيات الكليات المجمعة الرسمي">
+              <span class="rep-btn-icon">🖨️</span>
+              <span class="rep-btn-label">طباعة تقرير الكليات</span>
+            </button>
+            <button type="button" id="rep-export-faculty-table-btn" class="btn-rep-action btn-rep-excel" title="تصدير جدول إحصائيات الكليات إلى ملف Excel">
+              <span class="rep-btn-icon">📊</span>
+              <span class="rep-btn-label">تصدير الكليات Excel</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="rfs-table-wrap">
+          <table class="modern-report-table faculty-stats-table" id="faculty-stats-main-table">
+            <thead>
+              <tr>
+                <th style="width: 45px; text-align: center;">م</th>
+                <th style="min-width: 170px;">🏛️ الكلية</th>
+                <th style="width: 100px; text-align: center;">👥 إجمالي الطلاب</th>
+                <th style="width: 100px; text-align: center;">🟢 مكتمل (100%)</th>
+                <th style="width: 100px; text-align: center;">🟡 به نواقص</th>
+                <th style="width: 100px; text-align: center;">⚪ لم يسلّم</th>
+                <th style="width: 95px; text-align: center;">👨 الذكور</th>
+                <th style="width: 95px; text-align: center;">👩 الإناث</th>
+                <th style="min-width: 140px; text-align: center;">📊 نسبة الإنجاز</th>
+                <th style="width: 150px; text-align: center;">⚡ إجراءات سريعة</th>
+              </tr>
+            </thead>
+            <tbody id="faculty-stats-table-body">
+              <!-- تُبنى صفوف الكليات ديناميكياً هنا -->
+            </tbody>
+            <tfoot id="faculty-stats-table-foot">
+              <!-- يُبنى صف الإجمالي العام هنا -->
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- 3. شريط الفلترة الشامل والمتقدم -->
+      <div class="reports-filter-card">
+        <div class="rf-title-row">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span>🔍 <strong>خيارات تصفية وفلترة التقرير:</strong></span>
+            <span id="rep-active-filter-summary" class="rf-active-tag">عرض الكل</span>
+          </div>
+          <span style="font-size: 0.8rem; color: var(--text-muted);">💡 يمكنك الدمج بين عدة فلاتر في نفس الوقت</span>
+        </div>
+        <div class="reports-filter-grid">
+          <!-- فلتر حالة الملف -->
+          <div class="rf-group">
+            <label for="rep-filter-status">حالة الملف:</label>
+            <select id="rep-filter-status" class="rf-select">
+              <option value="all">📁 جميع الحالات</option>
+              <option value="completed">🟢 مكتمل بالكامل (100%)</option>
+              <option value="incomplete">🟡 به نواقص مستندات</option>
+              <option value="empty">⚪ لم يسلّم بعد</option>
+            </select>
+          </div>
+
+          <!-- فلتر الكلية -->
+          <div class="rf-group">
+            <label for="rep-filter-faculty">الكلية:</label>
+            <select id="rep-filter-faculty" class="rf-select">
+              <option value="all">🏛️ كل الكليات</option>
+            </select>
+          </div>
+
+          <!-- فلتر النوع / الجنس -->
+          <div class="rf-group">
+            <label for="rep-filter-gender">النوع (الطلاب / الطالبات):</label>
+            <select id="rep-filter-gender" class="rf-select">
+              <option value="all">👥 جميع الطلاب (ذكور وإناث)</option>
+              <option value="male">👨 الذكور فقط (بنين)</option>
+              <option value="female">👩 الإناث فقط (بنات)</option>
+            </select>
+          </div>
+
+          <!-- فلتر المستند الناقص -->
+          <div class="rf-group">
+            <label for="rep-filter-missing-doc">المستند الناقص المعين:</label>
+            <select id="rep-filter-missing-doc" class="rf-select">
+              <option value="all">📋 كل المستندات (بدون تقييد بنقص محدد)</option>
+            </select>
+          </div>
+
+          <!-- فلتر الواتساب -->
+          <div class="rf-group">
+            <label for="rep-filter-whatsapp">حالة مراسلة الواتساب:</label>
+            <select id="rep-filter-whatsapp" class="rf-select">
+              <option value="all">💬 الكل (المرسل وغير المرسل)</option>
+              <option value="student_sent">📱 تم إرسال واتساب للطالب</option>
+              <option value="student_not_sent">⏳ لم يُرسل واتساب للطالب</option>
+              <option value="parent_sent">👨‍👩‍👦 تم إرسال واتساب لولي الأمر</option>
+              <option value="parent_not_sent">⏳ لم يُرسل واتساب لولي الأمر</option>
+            </select>
+          </div>
+
+          <!-- بحث حر بالاسم والكود -->
+          <div class="rf-group search-group">
+            <label for="rep-filter-search">بحث فوري بالاسم / الكود / الرقم / الهاتف:</label>
+            <div class="rf-search-wrap">
+              <input type="text" id="rep-filter-search" class="rf-input" placeholder="اكتب للبحث الفوري...">
+              <button type="button" id="rep-search-clear" class="rf-clear-btn" style="display: none;">✕</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. قسم حصر النواقص التفاعلي حسب المستند -->
+      <div class="reports-breakdown-card" id="rep-breakdown-section">
+        <div class="rb-header">
+          <div class="rb-title">
+            <span>📑 <strong>حصر النواقص حسب كل مستند</strong> (انقر على أي مستند لتصفيته فورياً في الجدول):</span>
+          </div>
+        </div>
+        <div class="rb-chips-container" id="rep-missing-docs-breakdown">
+          <!-- تُبنى بنود النواقص ديناميكياً هنا مع أعداد الطلاب -->
+        </div>
+      </div>
+
+      <!-- 5. جدول بيانات التقرير المنسق (Data Table) -->
+      <div class="reports-table-card">
+        <div class="rt-table-header-bar">
+          <div class="rt-count-info">
+            <span>النتائج المعروضة: <strong id="rep-table-count">0</strong> طالب مطابقة للفلترة</span>
+          </div>
+          <div class="rt-brand-stamp">
+            <span class="engineer-tag">⚡ منظومة جامعة اللوتس — تصميم م. بولس سمير</span>
+          </div>
+        </div>
+
+        <div class="rt-table-scroll">
+          <table class="modern-report-table" id="report-main-table">
+            <thead>
+              <tr>
+                <th style="width: 45px; text-align: center;">م</th>
+                <th style="width: 95px; text-align: center;">الكود</th>
+                <th style="min-width: 170px;">اسم الطالب</th>
+                <th style="min-width: 130px;">الكلية</th>
+                <th style="width: 135px; text-align: center;">الرقم القومي</th>
+                <th style="width: 75px; text-align: center;">النوع</th>
+                <th style="width: 110px; text-align: center;">حالة الملف</th>
+                <th style="min-width: 220px;">المستندات الناقصة</th>
+                <th style="min-width: 175px;">واتساب الطالب</th>
+                <th style="min-width: 175px;">واتساب ولي الأمر</th>
+                <th style="width: 140px; text-align: center;">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="report-table-body">
+              <!-- تُبنى صفوف الجدول ديناميكياً هنا -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 6. تذييل التقرير وتوقيع المهندس -->
+      <footer class="reports-footer-bar">
+        <div class="footer-sign">
+          <span>🏛️ جامعة اللوتس — الإدارة العامة لشؤون الطلاب</span>
+          <span>•</span>
+          <span class="eng-credit">💻 تصميم وتطوير المنظومة: <strong>المهندس بولس سمير (Eng. Boles Samir)</strong> © 2026</span>
+        </div>
+      </footer>
+
+    </div>
+  </section>
+
+  <!-- ==================== النوافذ المنبثقة (Modals) ==================== -->
+
+  <!-- نافذة لوحة الإدارة والإعدادات العامة (Settings & Admin Modal) -->
+  <div id="settings-modal" class="modal-overlay">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+          <span style="font-size: 1.3rem;">⚙️</span>
+          <h3>لوحة الإدارة وإعدادات النظام</h3>
+        </div>
+        <button type="button" class="modal-close-btn" data-close="settings-modal">✕</button>
+      </div>
+
+      <!-- تبويبات نافذة الإدارة -->
+      <div class="modal-tabs-nav">
+        <button type="button" class="modal-tab-btn active" data-modaltab="mtab-files">📋 المستندات المطلوبة</button>
+        <button type="button" class="modal-tab-btn" data-modaltab="mtab-whatsapp">💬 رسائل الواتساب والموعد</button>
+        <button type="button" class="modal-tab-btn" data-modaltab="mtab-students">👥 استيراد وإدارة الطلاب</button>
+        <button type="button" class="modal-tab-btn" data-modaltab="mtab-logs">📊 السجل والعمليات</button>
+      </div>
+
+      <div class="modal-body modal-tabs-content">
+        
+        <!-- 1. إدارة قائمة المستندات المطلوبة -->
+        <div id="mtab-files" class="modal-tab-pane active">
+          <div class="settings-box">
+            <h4>قائمة المستندات المعتمدة في النظام:</h4>
+            <p class="settings-hint">تظهر هذه المستندات تلقائياً لكل طالب في شاشة الفحص والاستلام.</p>
+            
+            <div id="settings-file-items-list" class="items-manage-list">
+              <!-- بنود المستندات من Firebase -->
+            </div>
+
+            <form id="add-file-item-form" class="add-item-form">
+              <input type="text" id="new-item-label" class="setting-input" placeholder="اسم المستند الجديد (مثلاً: أصل شهادة الثانوية)" required>
+              <label class="checkbox-label">
+                <input type="checkbox" id="new-item-required" checked>
+                <span>مستند إلزامي</span>
+              </label>
+              <button type="submit" class="btn btn-primary btn-sm">➕ إضافة مستند</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- 2. قوالب رسائل الواتساب وموعد التسليم -->
+        <div id="mtab-whatsapp" class="modal-tab-pane">
+          <!-- موعد التسليم النهائي العام والافتراضي -->
+          <div class="settings-box" style="margin-bottom: 1.25rem;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.25rem;">
+              <h4 style="margin: 0;">📅 موعد تسليم المستندات العام الافتراضي (لكافة الكليات):</h4>
+              <span style="font-size: 0.74rem; font-weight: 800; background: #e0f2fe; color: #0369a1; padding: 0.2rem 0.6rem; border-radius: 6px;">الافتراضي العام</span>
+            </div>
+            <p class="settings-hint">يُستخدم هذا الموعد العام كبديل تلقائي لأي كلية لم يتم تحديد موعد مخصص ومستقل لها أدناه.</p>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 0.5rem;">
+              <div>
+                <label>يوم الموعد العام:</label>
+                <input type="text" id="deadline-day-input" class="setting-input" value="الخميس" placeholder="مثلاً: الخميس">
+              </div>
+              <div>
+                <label>تاريخ الموعد العام:</label>
+                <input type="text" id="deadline-date-input" class="setting-input" value="15 أكتوبر 2026" placeholder="مثلاً: 15 أكتوبر 2026">
+              </div>
+            </div>
+            <button type="button" id="save-deadline-btn" class="btn btn-primary btn-sm" style="margin-top: 0.75rem;">💾 حفظ الموعد العام</button>
+          </div>
+
+          <!-- جدول إدارة مواعيد تسليم الكليات المخصصة (لكل كلية ميعاد مختلف) -->
+          <div class="settings-box" style="margin-bottom: 1.25rem;" id="faculty-deadlines-settings-container">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.25rem;">
+              <h4 style="margin: 0;">🏛️ مواعيد تسليم الكليات المخصصة (ميعاد تسليم لكل كلية على حدة):</h4>
+              <span style="font-size: 0.74rem; font-weight: 800; background: #fef3c7; color: #b45309; padding: 0.2rem 0.6rem; border-radius: 6px;">مواعيد الكليات</span>
+            </div>
+            <p class="settings-hint">
+              يمكنك تخصيص يوم وتاريخ تسليم خاص بكل كلية. يتم إدراجه تلقائياً في رسائل الواتساب وإيصال الاستلام وفي كارت فحص الطالب.
+            </p>
+
+            <!-- نموذج إضافة أو تعديل موعد كلية سريعاً -->
+            <div class="faculty-deadline-quick-form" style="display: grid; grid-template-columns: 1.6fr 1fr 1.2fr auto; gap: 0.75rem; align-items: flex-end; background: var(--bg-hover); padding: 0.85rem; border-radius: 12px; border: 1.5px solid var(--border-color); margin: 0.85rem 0;">
+              <div>
+                <label style="font-size: 0.8rem; font-weight: 800; display: block; margin-bottom: 4px;">اختر الكلية لتخصيص موعدها:</label>
+                <select id="faculty-deadline-select" class="setting-input" style="width: 100%;">
+                  <option value="">-- اختر الكلية --</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size: 0.8rem; font-weight: 800; display: block; margin-bottom: 4px;">يوم التسليم:</label>
+                <input type="text" id="faculty-deadline-day-input" class="setting-input" placeholder="مثلاً: الأحد" style="width: 100%;">
+              </div>
+              <div>
+                <label style="font-size: 0.8rem; font-weight: 800; display: block; margin-bottom: 4px;">تاريخ التسليم:</label>
+                <input type="text" id="faculty-deadline-date-input" class="setting-input" placeholder="مثلاً: 18 أكتوبر 2026" style="width: 100%;">
+              </div>
+              <div>
+                <button type="button" id="save-single-faculty-deadline-btn" class="btn btn-primary btn-sm" style="white-space: nowrap; height: 38px;">
+                  ➕ تعيين / تحديث
+                </button>
+              </div>
+            </div>
+
+            <!-- جدول استعراض وتعديل مواعيد كل الكليات مباشرة -->
+            <div class="faculty-deadlines-table-wrap" style="overflow-x: auto; margin-top: 0.85rem;">
+              <table class="faculty-deadlines-table" style="width: 100%; border-collapse: collapse; font-size: 0.86rem;">
+                <thead>
+                  <tr style="background: var(--bg-hover); border-bottom: 2px solid var(--border-color); text-align: right;">
+                    <th style="padding: 0.65rem 0.75rem; font-weight: 800;">🏛️ الكلية</th>
+                    <th style="padding: 0.65rem 0.75rem; font-weight: 800;">📅 يوم التسليم</th>
+                    <th style="padding: 0.65rem 0.75rem; font-weight: 800;">📆 تاريخ التسليم</th>
+                    <th style="padding: 0.65rem 0.75rem; font-weight: 800;">الحالة</th>
+                    <th style="padding: 0.65rem 0.75rem; font-weight: 800; text-align: center;">إجراء</th>
+                  </tr>
+                </thead>
+                <tbody id="faculty-deadlines-table-body">
+                  <!-- يتم بناؤه وتحديثه تلقائياً -->
+                </tbody>
+              </table>
+            </div>
+
+            <div style="display: flex; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap;">
+              <button type="button" id="save-all-faculty-deadlines-btn" class="btn btn-success btn-sm">
+                💾 حفظ جميع مواعيد الكليات في النظام
+              </button>
+            </div>
+          </div>
+
+          <!-- قوالب رسائل الواتساب -->
+          <div class="settings-box">
+            <h4>💬 قالب رسالة الواتساب:</h4>
+            <div class="template-toggle-buttons" style="margin: 0.5rem 0;">
+              <button type="button" id="tab-template-student-btn" class="btn btn-whatsapp btn-sm active">📱 رسالة الطالب</button>
+              <button type="button" id="tab-template-parent-btn" class="btn btn-outline btn-sm">👨‍👩‍👦 رسالة ولي الأمر</button>
+            </div>
+
+            <div id="template-student-box">
+              <textarea id="wa-template-input" class="setting-textarea" rows="6"></textarea>
+              <div class="variables-hint">
+                المتغيرات الآلية: <code>{name}</code> اسم الطالب ، <code>{code}</code> الكود ، <code>{faculty}</code> الكلية ، <code>{missing}</code> النواقص ، <code>{deadline_day}</code> اليوم ، <code>{deadline_date}</code> التاريخ.
+              </div>
+              <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                <button type="button" id="save-wa-template-btn" class="btn btn-primary btn-sm">💾 حفظ قالب الطالب</button>
+                <button type="button" id="preview-wa-template-btn" class="btn btn-outline btn-sm">👁️ معاينة</button>
+                <button type="button" id="reset-student-wa-template-btn" class="btn btn-outline btn-sm">↺ استعادة الافتراضي</button>
+              </div>
+            </div>
+
+            <div id="template-parent-box" style="display: none;">
+              <textarea id="parent-wa-template-input" class="setting-textarea" rows="6"></textarea>
+              <div class="variables-hint">
+                المتغيرات الآلية: <code>{name}</code> اسم الطالب ، <code>{code}</code> الكود ، <code>{faculty}</code> الكلية ، <code>{missing}</code> النواقص ، <code>{deadline_day}</code> اليوم ، <code>{deadline_date}</code> التاريخ.
+              </div>
+              <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                <button type="button" id="save-parent-wa-template-btn" class="btn btn-primary btn-sm">💾 حفظ قالب ولي الأمر</button>
+                <button type="button" id="preview-parent-wa-template-btn" class="btn btn-outline btn-sm">👁️ معاينة</button>
+                <button type="button" id="reset-parent-wa-template-btn" class="btn btn-outline btn-sm">↺ استعادة الافتراضي</button>
+              </div>
+            </div>
+
+            <div id="wa-preview-container" class="message-preview-box" style="display: none; margin-top: 0.75rem;"></div>
+          </div>
+        </div>
+
+        <!-- 3. استيراد وإدارة بيانات الطلاب -->
+        <div id="mtab-students" class="modal-tab-pane">
+          <div class="settings-box">
+            <h4>إضافة واستيراد الطلاب:</h4>
+            <p class="settings-hint">يمكنك إضافة طالب فردي يدوياً أو استيراد دفعة كاملة من ملف Excel.</p>
+            
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem;">
+              <button type="button" id="open-add-student-modal-btn" class="btn btn-primary">
+                <span>➕ إضافة طالب يدوياً</span>
+              </button>
+              <label class="btn btn-secondary" style="cursor: pointer;">
+                <span>📥 استيراد من ملف Excel</span>
+                <input type="file" id="excel-import-file" accept=".xlsx, .xls, .csv" style="display: none;">
+              </label>
+              <button type="button" id="download-excel-template-btn" class="btn btn-outline">
+                <span>📄 تحميل نموذج Excel فارغ</span>
+              </button>
+              <button type="button" id="user-export-excel-btn" class="btn btn-outline" title="تصدير كامل قاعدة البيانات">
+                <span>📊 تصدير قاعدة البيانات كاملة</span>
+              </button>
+              <button type="button" id="modal-backup-system-btn" class="btn btn-outline" style="border-color: #fed7aa; color: #c2410c; background: #fff7ed;" title="تصدير وعمل نسخة احتياطية شاملة لكافة بيانات وإعدادات النظام (JSON)">
+                <span>💾 نسخة احتياطية شاملة (JSON)</span>
+              </button>
+            </div>
+
+            <div style="margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted); background: var(--bg-hover); padding: 0.75rem; border-radius: 8px;">
+              💡 أعمدة ملف Excel المتوقعة: <code>الاسم</code> | <code>الرقم القومي</code> | <code>الكود</code> | <code>الكلية</code> | <code>الهاتف</code> | <code>هاتف ولي الأمر</code>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. السجل وإدارة قاعدة البيانات -->
+        <div id="mtab-logs" class="modal-tab-pane">
+          <div class="settings-box">
+            <h4>سجل النشاطات والعمليات الأخيرة:</h4>
+            <div id="activity-logs-container" class="logs-container" style="max-height: 250px; overflow-y: auto; margin-top: 0.5rem;">
+              <!-- سجل العمليات -->
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close="settings-modal">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة إضافة / تعديل طالب فردي -->
+  <div id="add-student-modal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 550px;">
+      <div class="modal-header">
+        <h3 id="student-modal-title">➕ إضافة طالب جديد</h3>
+        <button type="button" class="modal-close-btn" data-close="add-student-modal">✕</button>
+      </div>
+      <form id="student-form">
+        <input type="hidden" id="student-form-id">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="setting-form-group full">
+              <label for="form-student-name">اسم الطالب الكامل:</label>
+              <input type="text" id="form-student-name" class="setting-input" required placeholder="مثال: أحمد محمد علي">
+            </div>
+            <div class="setting-form-group">
+              <label for="form-student-code">كود الطالب:</label>
+              <input type="text" id="form-student-code" class="setting-input" required placeholder="مثال: 2026101">
+            </div>
+            <div class="setting-form-group">
+              <label for="form-student-faculty">الكلية:</label>
+              <input type="text" id="form-student-faculty" class="setting-input" required placeholder="مثال: طب الأسنان">
+            </div>
+            <div class="setting-form-group">
+              <label for="form-student-national-id">الرقم القومي:</label>
+              <input type="text" id="form-student-national-id" class="setting-input" placeholder="14 رقم">
+            </div>
+            <div class="setting-form-group">
+              <label for="form-student-gender">النوع (الجنس):</label>
+              <select id="form-student-gender" class="setting-input">
+                <option value="auto">⚡ استنتاج تلقائي (من الرقم القومي)</option>
+                <option value="male">👨 ذكر (بنين)</option>
+                <option value="female">👩 أنثى (بنات)</option>
+              </select>
+            </div>
+            <div class="setting-form-group">
+              <label for="form-student-phone">رقم هاتف الطالب (واتساب):</label>
+              <input type="text" id="form-student-phone" class="setting-input" placeholder="01xxxxxxxxx" dir="ltr">
+            </div>
+            <div class="setting-form-group full">
+              <label for="form-parent-phone">رقم هاتف ولي الأمر (واتساب):</label>
+              <input type="text" id="form-parent-phone" class="setting-input" placeholder="01xxxxxxxxx" dir="ltr">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="add-student-modal">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ بيانات الطالب</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة تسجيل دخول الأدمن -->
+  <div id="admin-login-modal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 400px;">
+      <div class="modal-header">
+        <h3>🔐 تسجيل دخول المشرف</h3>
+        <button type="button" class="modal-close-btn" data-close="admin-login-modal">✕</button>
+      </div>
+      <form id="admin-login-form">
+        <div class="modal-body">
+          <div class="setting-form-group">
+            <label for="admin-password">كلمة المرور:</label>
+            <input type="password" id="admin-password" class="setting-input" required placeholder="أدخل كلمة المرور...">
+          </div>
+          <div id="admin-login-error" style="color: var(--danger-color); font-size: 0.85rem; display: none; margin-top: 0.5rem;"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="admin-login-modal">إلغاء</button>
+          <button type="submit" class="btn btn-primary">دخول</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- حاوية التنبيهات المنبثقة (Toasts) -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- حاوية الطباعة المعزولة الرسمية -->
+  <div id="print-area" class="print-area"></div>
+
+  <!-- ملفات الجافاسكريبت البرمجية -->
+  <script src="js/firebase-config.js"></script>
+  <script src="js/app.js?v=3.6.1"></script>
+</body>
+</html>
