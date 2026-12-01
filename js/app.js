@@ -3872,7 +3872,7 @@ if (dom.themeToggleBtn) {
 
   // استرجاع الثيم المحفوظ
   const savedTheme = localStorage.getItem('theme');
-  if (savedTheme === 'dark') {
+  if (savedTheme !== 'light') {
     document.documentElement.setAttribute('data-theme', 'dark');
     dom.themeIcon.textContent = '☀️';
   }
