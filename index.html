@@ -20,7 +20,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
   
   <!-- التنسيقات الرئيسية العصرية -->
-  <link rel="stylesheet" href="css/style.css?v=3.6.1">
+  <link rel="stylesheet" href="css/style.css?v=3.7.1">
   <link rel="stylesheet" href="lum-skin.css">
 </head>
 <body>
@@ -180,6 +180,19 @@
 
       <!-- 3. فلاتر تفصيلية إضافية (الكلية والمستند الناقص) -->
       <div class="master-advanced-filters">
+        <!-- صف اختيار وتصفية الفرقة الدراسية -->
+        <div class="filter-box-row level-box">
+          <label for="user-wa-level-filter" class="filter-box-label">
+            <span class="fb-icon">🎓</span>
+            <span>تصفية بحسب الفرقة:</span>
+          </label>
+          <div class="filter-box-control">
+            <select id="user-wa-level-filter" class="select-filter select-level" title="تصفية حسب الفرقة الدراسية">
+              <option value="all">🎓 كل الفرق (عرض جميع الفرق)</option>
+            </select>
+          </div>
+        </div>
+
         <!-- صف اختيار وتصفية الكلية بعرض كامل لمنع اقتطاع الاسم من اليمين -->
         <div class="filter-box-row faculty-box">
           <label for="user-wa-faculty-filter" class="filter-box-label">
@@ -326,6 +339,39 @@
                 </div>
               </div>
               <strong id="card-student-deadline" class="metric-value">---</strong>
+            </div>
+          </div>
+
+          <!-- ج-٢. الفرقة الدراسية وحالة القيد ونوع الشهادة -->
+          <div class="hub-metrics-grid hub-extra-grid">
+            <div class="metric-card level-card">
+              <div class="metric-card-header">
+                <div class="metric-header-title-wrap">
+                  <span class="metric-icon">🎓</span>
+                  <span class="metric-title">الفرقة الدراسية:</span>
+                </div>
+              </div>
+              <strong id="card-student-level" class="metric-value">---</strong>
+            </div>
+
+            <div class="metric-card enrollment-card">
+              <div class="metric-card-header">
+                <div class="metric-header-title-wrap">
+                  <span class="metric-icon">✅</span>
+                  <span class="metric-title">حالة القيد:</span>
+                </div>
+              </div>
+              <strong id="card-student-enrollment" class="metric-value">---</strong>
+            </div>
+
+            <div class="metric-card certificate-card">
+              <div class="metric-card-header">
+                <div class="metric-header-title-wrap">
+                  <span class="metric-icon">📜</span>
+                  <span class="metric-title">نوع الشهادة:</span>
+                </div>
+              </div>
+              <strong id="card-student-certificate" class="metric-value">---</strong>
             </div>
           </div>
 
@@ -654,6 +700,30 @@
             </select>
           </div>
 
+          <!-- فلتر الفرقة الدراسية -->
+          <div class="rf-group">
+            <label for="rep-filter-level">الفرقة الدراسية:</label>
+            <select id="rep-filter-level" class="rf-select">
+              <option value="all">🎓 كل الفرق</option>
+            </select>
+          </div>
+
+          <!-- فلتر حالة القيد -->
+          <div class="rf-group">
+            <label for="rep-filter-enrollment">حالة القيد:</label>
+            <select id="rep-filter-enrollment" class="rf-select">
+              <option value="all">📌 كل حالات القيد</option>
+            </select>
+          </div>
+
+          <!-- فلتر نوع الشهادة -->
+          <div class="rf-group">
+            <label for="rep-filter-certificate">نوع الشهادة (المؤهل الدراسي):</label>
+            <select id="rep-filter-certificate" class="rf-select">
+              <option value="all">🎓 كل الشهادات</option>
+            </select>
+          </div>
+
           <!-- فلتر النوع / الجنس -->
           <div class="rf-group">
             <label for="rep-filter-gender">النوع (الطلاب / الطالبات):</label>
@@ -726,6 +796,7 @@
                 <th style="width: 95px; text-align: center;">الكود</th>
                 <th style="min-width: 170px;">اسم الطالب</th>
                 <th style="min-width: 130px;">الكلية</th>
+                <th style="min-width: 150px; text-align: center;">الفرقة / حالة القيد / الشهادة</th>
                 <th style="width: 135px; text-align: center;">الرقم القومي</th>
                 <th style="width: 75px; text-align: center;">النوع</th>
                 <th style="width: 110px; text-align: center;">حالة الملف</th>
@@ -920,13 +991,46 @@
             <h4>إضافة واستيراد الطلاب:</h4>
             <p class="settings-hint">يمكنك إضافة طالب فردي يدوياً أو استيراد دفعة كاملة من ملف Excel.</p>
             
+            <div class="import-options-grid">
+              <div class="setting-form-group">
+                <label for="import-level-select">الفرقة الدراسية للدفعة المستوردة:</label>
+                <select id="import-level-select" class="setting-input">
+                  <option value="auto">⚡ استنتاج تلقائي (من اسم الملف أو عمود الفرقة)</option>
+                  <option value="الفرقة الأولى">الفرقة الأولى</option>
+                  <option value="الفرقة الثانية">الفرقة الثانية</option>
+                  <option value="الفرقة الثالثة">الفرقة الثالثة</option>
+                  <option value="الفرقة الرابعة">الفرقة الرابعة</option>
+                  <option value="الفرقة الخامسة">الفرقة الخامسة</option>
+                  <option value="الفرقة السادسة">الفرقة السادسة</option>
+                </select>
+              </div>
+              <div class="setting-form-group">
+                <label for="import-faculty-select">الكلية (لو مش موجودة في الملف):</label>
+                <select id="import-faculty-select" class="setting-input">
+                  <option value="auto">⚡ استنتاج تلقائي (من اسم الملف أو عمود الكلية)</option>
+                  <option value="طب الفم والأسنان">طب الفم والأسنان</option>
+                  <option value="العلاج الطبيعي">العلاج الطبيعي</option>
+                  <option value="الهندسة">الهندسة</option>
+                  <option value="الحاسبات والمعلومات والذكاء الاصطناعي">الحاسبات والمعلومات والذكاء الاصطناعي</option>
+                  <option value="الصيدلة">الصيدلة</option>
+                  <option value="التمريض">التمريض</option>
+                  <option value="تكنولوجيا العلوم الصحية التطبيقية">تكنولوجيا العلوم الصحية التطبيقية</option>
+                  <option value="الادارة والاقتصاد والعلوم السياسية">الادارة والاقتصاد والعلوم السياسية</option>
+                </select>
+              </div>
+              <label class="import-skip-dup-label">
+                <input type="checkbox" id="import-skip-duplicates" checked>
+                <span>تخطي الأكواد/الأرقام القومية الموجودة بالفعل (منع التكرار بدون حذف أي داتا قديمة)</span>
+              </label>
+            </div>
+
             <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem;">
               <button type="button" id="open-add-student-modal-btn" class="btn btn-primary">
                 <span>➕ إضافة طالب يدوياً</span>
               </button>
               <label class="btn btn-secondary" style="cursor: pointer;">
-                <span>📥 استيراد من ملف Excel</span>
-                <input type="file" id="excel-import-file" accept=".xlsx, .xls, .csv" style="display: none;">
+                <span>📥 استيراد من ملفات Excel (يمكن اختيار أكثر من ملف)</span>
+                <input type="file" id="excel-import-file" accept=".xlsx, .xls, .csv" multiple style="display: none;">
               </label>
               <button type="button" id="download-excel-template-btn" class="btn btn-outline">
                 <span>📄 تحميل نموذج Excel فارغ</span>
@@ -939,8 +1043,11 @@
               </button>
             </div>
 
+            <div id="import-report-box"></div>
+
             <div style="margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted); background: var(--bg-hover); padding: 0.75rem; border-radius: 8px;">
-              💡 أعمدة ملف Excel المتوقعة: <code>الاسم</code> | <code>الرقم القومي</code> | <code>الكود</code> | <code>الكلية</code> | <code>الهاتف</code> | <code>هاتف ولي الأمر</code>
+              💡 أعمدة ملف Excel المتوقعة: <code>إسم الطالب</code> | <code>كود الطالب</code> | <code>الرقم القومي</code> | <code>المحمول</code> | <code>حالة القيد</code> | <code>نوع الشهادة</code> أو <code>المؤهل الدراسي</code> | <code>الكلية</code> | <code>الفرقة</code> | <code>هاتف ولي الأمر</code>.
+              الأعمدة الزيادة في الكشف (الدرجات، النسبة، تاريخ المؤهل، الجنسية، الإسم بالإنجليزي) يتم تجاهلها بأمان، ومفيش أي حذف لأي داتا موجودة.
             </div>
           </div>
         </div>
@@ -1002,6 +1109,41 @@
               <label for="form-student-phone">رقم هاتف الطالب (واتساب):</label>
               <input type="text" id="form-student-phone" class="setting-input" placeholder="01xxxxxxxxx" dir="ltr">
             </div>
+            <div class="setting-form-group">
+              <label for="form-student-level">الفرقة الدراسية:</label>
+              <select id="form-student-level" class="setting-input">
+                <option value="الفرقة الأولى">الفرقة الأولى</option>
+                <option value="الفرقة الثانية">الفرقة الثانية</option>
+                <option value="الفرقة الثالثة">الفرقة الثالثة</option>
+                <option value="الفرقة الرابعة">الفرقة الرابعة</option>
+                <option value="الفرقة الخامسة">الفرقة الخامسة</option>
+                <option value="الفرقة السادسة">الفرقة السادسة</option>
+              </select>
+            </div>
+            <div class="setting-form-group">
+              <label for="form-student-enrollment">حالة القيد:</label>
+              <input type="text" id="form-student-enrollment" class="setting-input" list="enrollment-status-options" placeholder="مثال: مقيد">
+              <datalist id="enrollment-status-options">
+                <option value="مقيد"></option>
+                <option value="انقطاع عن فصول"></option>
+                <option value="ايقاف قيد"></option>
+                <option value="خريج"></option>
+                <option value="محول"></option>
+                <option value="منسحب"></option>
+              </datalist>
+            </div>
+            <div class="setting-form-group full">
+              <label for="form-student-certificate">نوع الشهادة (المؤهل الدراسي):</label>
+              <input type="text" id="form-student-certificate" class="setting-input" list="certificate-type-options" placeholder="مثال: ثانوية عامة حديثة">
+              <datalist id="certificate-type-options">
+                <option value="ثانوية عامة حديثة"></option>
+                <option value="ثانوية عامة وما يعادلها"></option>
+                <option value="ثانوية أزهرية"></option>
+                <option value="الدبلومة الأمريكية"></option>
+                <option value="ثانوية سعودية"></option>
+                <option value="مؤهل فوق المتوسط"></option>
+              </datalist>
+            </div>
             <div class="setting-form-group full">
               <label for="form-parent-phone">رقم هاتف ولي الأمر (واتساب):</label>
               <input type="text" id="form-parent-phone" class="setting-input" placeholder="01xxxxxxxxx" dir="ltr">
@@ -1047,7 +1189,7 @@
 
   <!-- ملفات الجافاسكريبت البرمجية -->
   <script src="js/firebase-config.js"></script>
-  <script src="js/app.js?v=3.6.1"></script>
+  <script src="js/app.js?v=3.9.0"></script>
   <script src="lum-skin.js"></script>
 </body>
 </html>

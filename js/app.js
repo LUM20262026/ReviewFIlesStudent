@@ -69,6 +69,7 @@ const appState = {
   searchQuery: "",
   missingItemFilter: "all",
   facultyFilter: "all",
+  levelFilter: "all",
   filteredList: [],
   renderedCount: 0,
   chunkSize: 60,
@@ -115,6 +116,7 @@ const dom = {
   chipCountCompleted: document.getElementById('chip-count-completed'),
   missingItemFilter: document.getElementById('user-wa-missing-item-filter'),
   facultyFilter: document.getElementById('user-wa-faculty-filter'),
+  levelFilter: document.getElementById('user-wa-level-filter'),
   resetFiltersBtn: document.getElementById('reset-filters-btn'),
   visibleStudentsCount: document.getElementById('visible-students-count'),
   filterActiveIndicator: document.getElementById('filter-active-indicator'),
@@ -132,6 +134,9 @@ const dom = {
   cardStudentNationalId: document.getElementById('card-student-national-id'),
   cardStudentDeadline: document.getElementById('card-student-deadline'),
   cardStudentPhone: document.getElementById('card-student-phone'),
+  cardStudentLevel: document.getElementById('card-student-level'),
+  cardStudentEnrollment: document.getElementById('card-student-enrollment'),
+  cardStudentCertificate: document.getElementById('card-student-certificate'),
   cardParentPhone: document.getElementById('card-parent-phone'),
   wsStudentWaStatus: document.getElementById('ws-student-wa-status'),
   wsParentWaStatus: document.getElementById('ws-parent-wa-status'),
@@ -167,6 +172,9 @@ const dom = {
   reportResetFiltersBtn: document.getElementById('report-reset-filters-btn'),
   repFilterStatus: document.getElementById('rep-filter-status'),
   repFilterFaculty: document.getElementById('rep-filter-faculty'),
+  repFilterLevel: document.getElementById('rep-filter-level'),
+  repFilterEnrollment: document.getElementById('rep-filter-enrollment'),
+  repFilterCertificate: document.getElementById('rep-filter-certificate'),
   repFilterGender: document.getElementById('rep-filter-gender'),
   repFilterMissingDoc: document.getElementById('rep-filter-missing-doc'),
   repFilterWhatsapp: document.getElementById('rep-filter-whatsapp'),
@@ -249,6 +257,12 @@ const dom = {
   formStudentGender: document.getElementById('form-student-gender'),
   formStudentPhone: document.getElementById('form-student-phone'),
   formParentPhone: document.getElementById('form-parent-phone'),
+  formStudentLevel: document.getElementById('form-student-level'),
+  formStudentEnrollment: document.getElementById('form-student-enrollment'),
+  formStudentCertificate: document.getElementById('form-student-certificate'),
+  importLevelSelect: document.getElementById('import-level-select'),
+  importFacultySelect: document.getElementById('import-faculty-select'),
+  importSkipDuplicates: document.getElementById('import-skip-duplicates'),
 
   // الحاويات
   toastContainer: document.getElementById('toast-container'),
@@ -389,6 +403,106 @@ const standardFacultiesList = [
   "تكنولوجيا العلوم الصحية التطبيقية",
   "الادارة والاقتصاد والعلوم السياسية"
 ];
+
+// ==========================================
+// الفرق الدراسية وحالة القيد ونوع الشهادة
+// ==========================================
+
+// قائمة الفرق الدراسية القياسية بالجامعة
+const standardLevelsList = [
+  "الفرقة الأولى",
+  "الفرقة الثانية",
+  "الفرقة الثالثة",
+  "الفرقة الرابعة",
+  "الفرقة الخامسة",
+  "الفرقة السادسة"
+];
+
+// الفرقة الافتراضية لأي طالب مسجل قبل إضافة حقل الفرقة (الداتا القديمة = الفرقة الأولى)
+const defaultStudentLevel = "الفرقة الأولى";
+
+// اقتراحات حالة القيد (الحقل حر ويقبل أي قيمة موجودة في الكشوف)
+const enrollmentStatusSuggestions = ["مقيد", "انقطاع عن فصول", "ايقاف قيد", "خريج", "محول", "منسحب"];
+
+// اقتراحات نوع الشهادة (المؤهل الدراسي)
+const certificateTypeSuggestions = [
+  "ثانوية عامة حديثة",
+  "ثانوية عامة وما يعادلها",
+  "ثانوية أزهرية",
+  "الدبلومة الأمريكية",
+  "ثانوية سعودية",
+  "مؤهل فوق المتوسط"
+];
+
+// تحويل أي نص يدل على الفرقة إلى الاسم القياسي (الفرقة الأولى / الثانية ...)
+function normalizeLevelName(raw) {
+  if (raw === null || raw === undefined) return '';
+  const t = normalizeArabicForSearch(raw);
+  if (!t) return '';
+  if (/اول/.test(t)) return standardLevelsList[0];
+  if (/ثاني|تاني/.test(t)) return standardLevelsList[1];
+  if (/ثالث|تالت/.test(t)) return standardLevelsList[2];
+  if (/رابع/.test(t)) return standardLevelsList[3];
+  if (/خامس/.test(t)) return standardLevelsList[4];
+  if (/سادس/.test(t)) return standardLevelsList[5];
+  const m = t.match(/(^|\s)([1-6])(\s|$)/);
+  if (m) return standardLevelsList[parseInt(m[2], 10) - 1];
+  return '';
+}
+
+// الفرقة المسجلة للطالب — والطلاب القدامى (بدون حقل فرقة) يعتبرون الفرقة الأولى
+function getStudentLevel(student) {
+  if (!student) return defaultStudentLevel;
+  const normalized = normalizeLevelName(student.level);
+  if (normalized) return normalized;
+  const raw = student.level ? String(student.level).trim() : '';
+  return raw || defaultStudentLevel;
+}
+
+// ترتيب قائمة الفرق حسب التسلسل الدراسي
+function sortLevelsList(levels) {
+  const list = Array.isArray(levels) ? levels : [];
+  const known = standardLevelsList.filter(l => list.includes(l));
+  const extra = list.filter(l => l && !standardLevelsList.includes(l)).sort();
+  return known.concat(extra);
+}
+
+// وصف حالة القيد للعرض
+function getEnrollmentStatusInfo(status) {
+  const raw = status ? String(status).trim() : '';
+  if (!raw) return { label: 'غير مسجلة', badgeClass: 'unspecified', isActive: false };
+  const t = normalizeArabicForSearch(raw);
+  const isActive = t === 'مقيد' || t.startsWith('مقيد');
+  return { label: raw, badgeClass: isActive ? 'ok' : 'warn', isActive };
+}
+
+// استنتاج الكلية من اسم الملف أو أي نص (كشوف الفرقة الثانية لا تحتوي عمود كلية)
+function detectFacultyFromText(text) {
+  const t = normalizeArabicForSearch(text);
+  if (!t) return '';
+  const rules = [
+    { keys: ['اسنان'], faculty: 'طب الفم والأسنان' },
+    { keys: ['علاج طبيعي', 'علاج'], faculty: 'العلاج الطبيعي' },
+    { keys: ['هندسه'], faculty: 'الهندسة' },
+    { keys: ['حاسبات'], faculty: 'الحاسبات والمعلومات والذكاء الاصطناعي' },
+    { keys: ['صيدله'], faculty: 'الصيدلة' },
+    { keys: ['تمريض'], faculty: 'التمريض' },
+    { keys: ['علوم صحيه'], faculty: 'تكنولوجيا العلوم الصحية التطبيقية' },
+    { keys: ['اداره', 'اقتصاد'], faculty: 'الادارة والاقتصاد والعلوم السياسية' }
+  ];
+  for (let i = 0; i < rules.length; i++) {
+    if (rules[i].keys.some(k => t.includes(normalizeArabicForSearch(k)))) return rules[i].faculty;
+  }
+  return '';
+}
+
+// نص البحث الموحد للطالب (الاسم والكود والرقم القومي والهواتف والكلية والفرقة وحالة القيد ونوع الشهادة)
+function buildStudentSearchText(s, faculty) {
+  return normalizeArabicForSearch(
+    `${s.name || ''} ${s.code || ''} ${s.nationalId || ''} ${s.phone || ''} ${s.parentPhone || ''} ` +
+    `${faculty || ''} ${getStudentLevel(s)} ${s.enrollmentStatus || ''} ${s.certificateType || ''}`
+  );
+}
 
 // دالة توحيد وتطبيع اسم الكلية للبحث والمقارنة
 function normalizeFacultyKey(name) {
@@ -625,8 +739,20 @@ function loadInstantLocalCache() {
 }
 
 // تحديث عدادات شريط الهيدر والفلاتر السريعة بسرعة فائقة (< 1ms)
+// الطلاب داخل نطاق الفلترة الحالي (الفرقة + الكلية) — أساس كل العدادات والإحصائيات
+function getScopedIndex() {
+  const level = appState.levelFilter || 'all';
+  const faculty = appState.facultyFilter || 'all';
+  if (level === 'all' && faculty === 'all') return fastSearchIndex;
+  return fastSearchIndex.filter(item =>
+    (level === 'all' || item.level === level) &&
+    (faculty === 'all' || item.faculty === faculty)
+  );
+}
+
 function updateHeaderStatsFromIndex() {
-  const total = fastSearchIndex.length;
+  const scoped = getScopedIndex();
+  const total = scoped.length;
   let completedCount = 0;
   let incompleteCount = 0;
   let emptyCount = 0;
@@ -634,7 +760,7 @@ function updateHeaderStatsFromIndex() {
   let femalesCount = 0;
 
   for (let i = 0; i < total; i++) {
-    const item = fastSearchIndex[i];
+    const item = scoped[i];
     const st = item.status;
     if (st === 'completed') completedCount++;
     else if (st === 'incomplete') incompleteCount++;
@@ -762,6 +888,29 @@ function quickUpdateStudentInIndex(studentId) {
   }
 }
 
+// مفتاح ترتيب رقمي بكود الطالب: 999 قبل 10000، والطلاب بدون كود في الآخر
+function getStudentCodeNumber(student) {
+  if (!student) return Number.MAX_SAFE_INTEGER;
+  const raw = convertArabicNumeralsToLatin(String(student.code || '')).trim();
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return Number.MAX_SAFE_INTEGER;
+  const n = Number(digits);
+  return isNaN(n) ? Number.MAX_SAFE_INTEGER : n;
+}
+
+// مقارنة عنصري فهرس بكود الطالب تصاعدياً (رقمياً لا نصياً)
+function compareByStudentCode(a, b) {
+  const sa = (a && a.student) ? a.student : (a || {});
+  const sb = (b && b.student) ? b.student : (b || {});
+  const na = getStudentCodeNumber(sa);
+  const nb = getStudentCodeNumber(sb);
+  if (na !== nb) return na - nb;
+  const ca = String(sa.code || '');
+  const cb = String(sb.code || '');
+  if (ca !== cb) return ca.localeCompare(cb, 'ar');
+  return String(sa.name || '').localeCompare(String(sb.name || ''), 'ar');
+}
+
 function rebuildFastSearchIndex(options = {}) {
   const students = appState.students || {};
   const entries = Object.entries(students);
@@ -769,6 +918,7 @@ function rebuildFastSearchIndex(options = {}) {
 
   fastSearchIndex = new Array(total);
   const facultiesSet = new Set();
+  const levelsSet = new Set();
 
   for (let i = 0; i < total; i++) {
     const [id, s] = entries[i];
@@ -776,10 +926,11 @@ function rebuildFastSearchIndex(options = {}) {
 
     const faculty = (s.faculty || '').trim();
     if (faculty) facultiesSet.add(faculty);
+    levelsSet.add(getStudentLevel(s));
 
     // تسريع الفهرسة بحفظ النصوص المعالجة مسبقاً على كائن الطالب
     if (!s._normText) {
-      s._normText = normalizeArabicForSearch(`${s.name || ''} ${s.code || ''} ${s.nationalId || ''} ${s.phone || ''} ${s.parentPhone || ''} ${faculty}`);
+      s._normText = buildStudentSearchText(s, faculty);
     }
     if (!s._digitsOnly) {
       s._digitsOnly = convertArabicNumeralsToLatin(`${s.code || ''} ${s.nationalId || ''} ${s.phone || ''} ${s.parentPhone || ''}`).replace(/\D/g, '');
@@ -798,6 +949,9 @@ function rebuildFastSearchIndex(options = {}) {
       missingItems,
       missingItemIds,
       faculty,
+      level: getStudentLevel(s),
+      enrollmentStatus: (s.enrollmentStatus || '').trim(),
+      certificateType: (s.certificateType || '').trim(),
       gender,
       genderInfo,
       whatsappSent: !!s.whatsappSent,
@@ -807,6 +961,9 @@ function rebuildFastSearchIndex(options = {}) {
     };
   }
 
+  // ترتيب الطلاب بكود الطالب تصاعدياً (رقمياً) — القائمة والتصدير والطباعة كلهم على نفس الترتيب
+  fastSearchIndex.sort(compareByStudentCode);
+
   // تحديث عدادات شريط الهيدر والفلاتر السريعة
   updateHeaderStatsFromIndex();
 
@@ -814,6 +971,15 @@ function rebuildFastSearchIndex(options = {}) {
   const sortedFaculties = Array.from(facultiesSet).sort();
   populateFacultyFilter(sortedFaculties);
   populateReportsFacultyFilter(sortedFaculties);
+
+  // تحديث قائمة الفرق الدراسية في فلتر المراجعة وشاشة التقارير
+  const sortedLevels = sortLevelsList(Array.from(levelsSet));
+  populateLevelFilter(sortedLevels);
+  populateReportsLevelFilter(sortedLevels);
+
+  // تحديث قوائم حالة القيد ونوع الشهادة في التقارير من البيانات الفعلية
+  if (typeof populateReportsEnrollmentFilter === 'function') populateReportsEnrollmentFilter();
+  if (typeof populateReportsCertificateFilter === 'function') populateReportsCertificateFilter();
 
   // إعادة تطبيق الفلترة على القائمة مع الحفاظ على الخيارات المحددة
   applyMasterFilters(options);
@@ -843,7 +1009,7 @@ function refreshIndexInMemoryWithoutRebuildingDOM() {
     if (faculty) facultiesSet.add(faculty);
 
     if (!s._normText) {
-      s._normText = normalizeArabicForSearch(`${s.name || ''} ${s.code || ''} ${s.nationalId || ''} ${s.phone || ''} ${s.parentPhone || ''} ${faculty}`);
+      s._normText = buildStudentSearchText(s, faculty);
     }
     if (!s._digitsOnly) {
       s._digitsOnly = convertArabicNumeralsToLatin(`${s.code || ''} ${s.nationalId || ''} ${s.phone || ''} ${s.parentPhone || ''}`).replace(/\D/g, '');
@@ -862,6 +1028,9 @@ function refreshIndexInMemoryWithoutRebuildingDOM() {
       missingItems,
       missingItemIds,
       faculty,
+      level: getStudentLevel(s),
+      enrollmentStatus: (s.enrollmentStatus || '').trim(),
+      certificateType: (s.certificateType || '').trim(),
       gender,
       genderInfo,
       whatsappSent: !!s.whatsappSent,
@@ -870,6 +1039,9 @@ function refreshIndexInMemoryWithoutRebuildingDOM() {
       digitsOnly: s._digitsOnly
     };
   }
+
+  // ترتيب الطلاب بكود الطالب تصاعدياً (رقمياً) — القائمة والتصدير والطباعة كلهم على نفس الترتيب
+  fastSearchIndex.sort(compareByStudentCode);
 
   // تحديث عدادات شريط الهيدر والفلاتر السريعة
   updateHeaderStatsFromIndex();
@@ -891,6 +1063,53 @@ function refreshIndexInMemoryWithoutRebuildingDOM() {
   }
 }
 
+function populateLevelFilter(levels) {
+  if (!dom.levelFilter) return;
+  const currentVal = dom.levelFilter.value || 'all';
+  const list = sortLevelsList(Array.isArray(levels) && levels.length ? levels : standardLevelsList);
+  dom.levelFilter.innerHTML = '<option value="all">🎓 كل الفرق (عرض جميع الفرق)</option>' +
+    list.map(l => `<option value="${escapeHtml(l)}">🎓 ${escapeHtml(l)}</option>`).join('');
+  if (list.includes(currentVal)) {
+    dom.levelFilter.value = currentVal;
+  } else {
+    dom.levelFilter.value = 'all';
+  }
+}
+
+function populateReportsLevelFilter(levels) {
+  if (!dom.repFilterLevel) return;
+  const currentVal = dom.repFilterLevel.value || 'all';
+  const list = sortLevelsList(Array.isArray(levels) && levels.length ? levels : standardLevelsList);
+  dom.repFilterLevel.innerHTML = '<option value="all">🎓 كل الفرق</option>' +
+    list.map(l => `<option value="${escapeHtml(l)}">🎓 ${escapeHtml(l)}</option>`).join('');
+  if (list.includes(currentVal)) {
+    dom.repFilterLevel.value = currentVal;
+  } else {
+    dom.repFilterLevel.value = 'all';
+  }
+}
+
+// قائمة الكليات داخل الفرقة المختارة فقط
+function refreshFacultyFilterForLevel() {
+  const level = appState.levelFilter || 'all';
+  const set = new Set();
+  fastSearchIndex.forEach(item => {
+    if (level !== 'all' && item.level !== level) return;
+    if (item.faculty) set.add(item.faculty);
+  });
+  populateFacultyFilter(Array.from(set).sort());
+}
+
+function refreshReportsFacultyFilterForLevel() {
+  const level = appReportsState.levelFilter || 'all';
+  const set = new Set();
+  fastSearchIndex.forEach(item => {
+    if (level !== 'all' && item.level !== level) return;
+    if (item.faculty) set.add(item.faculty);
+  });
+  populateReportsFacultyFilter(Array.from(set).sort());
+}
+
 function populateFacultyFilter(faculties) {
   if (!dom.facultyFilter) return;
   const currentVal = dom.facultyFilter.value;
@@ -902,6 +1121,8 @@ function populateFacultyFilter(faculties) {
     }).join('');
   if (faculties.includes(currentVal)) {
     dom.facultyFilter.value = currentVal;
+  } else {
+    dom.facultyFilter.value = 'all';
   }
 }
 
@@ -915,21 +1136,38 @@ function populateMissingItemsFilter() {
     }
   }
   populateReportsMissingDocsFilter();
+  populateReportsEnrollmentFilter();
+  populateReportsCertificateFilter();
 }
 
 // ==========================================
 // 4. محرك البحث والفلترة وقائمة الطلاب (Master Panel)
 // ==========================================
 
+// تغيير فلتر أو بحث من المستخدم: نبدأ من أول نتيجة بدل الحفاظ على موضع تمرير قديم
+function applyMasterFiltersFromFilterChange() {
+  appState._resetListScroll = true;
+  try {
+    applyMasterFilters();
+  } finally {
+    appState._resetListScroll = false;
+  }
+}
+
 function applyMasterFilters(options = {}) {
   const { preserveScroll = false, maintainCount = false, keepSelection = true } = options;
-  const prevScrollTop = (dom.studentsMasterList && preserveScroll) ? dom.studentsMasterList.scrollTop : 0;
+  // موضع التمرير بيتسجل دايماً (مش بس لما preserveScroll) عشان القائمة ما تقفزش لفوق بعد أي إعادة بناء.
+  // الاستثناء الوحيد: لما المستخدم نفسه يغيّر فلتر أو يبحث، ساعتها نبدأ من أول القائمة.
+  const prevScrollTop = (!appState._resetListScroll && dom.studentsMasterList) ? dom.studentsMasterList.scrollTop : 0;
+  const prevPageScroll = window.scrollY || document.documentElement.scrollTop || 0;
   const prevRenderedCount = appState.renderedCount;
   const prevSelectedId = appState.currentStudentId;
+  const prevSelectedIndex = (appState.filteredList || []).findIndex(item => item.id === prevSelectedId);
 
   const query = appState.searchQuery;
   const status = appState.statusFilter;
   const faculty = appState.facultyFilter;
+  const level = appState.levelFilter;
   const missingItem = appState.missingItemFilter;
 
   const cleanDigits = convertArabicNumeralsToLatin(query).replace(/\D/g, '');
@@ -948,6 +1186,9 @@ function applyMasterFilters(options = {}) {
 
     // فلتر الكلية
     if (faculty !== 'all' && item.faculty !== faculty) continue;
+
+    // فلتر الفرقة الدراسية
+    if (level !== 'all' && item.level !== level) continue;
 
     // فلتر المستند الناقص
     if (missingItem !== 'all') {
@@ -973,6 +1214,9 @@ function applyMasterFilters(options = {}) {
     filtered.push(item);
   }
 
+  // ترتيب النتيجة بكود الطالب تصاعدياً
+  filtered.sort(compareByStudentCode);
+
   appState.filteredList = filtered;
   appState.renderedCount = 0;
 
@@ -981,7 +1225,7 @@ function applyMasterFilters(options = {}) {
     dom.visibleStudentsCount.textContent = filtered.length.toLocaleString();
   }
 
-  const isFilteredActive = status !== 'all' || faculty !== 'all' || missingItem !== 'all' || !!query;
+  const isFilteredActive = status !== 'all' || faculty !== 'all' || level !== 'all' || missingItem !== 'all' || !!query;
   if (dom.filterActiveIndicator) {
     dom.filterActiveIndicator.style.display = isFilteredActive ? 'inline-block' : 'none';
   }
@@ -994,8 +1238,15 @@ function applyMasterFilters(options = {}) {
       : Math.min(appState.chunkSize, filtered.length);
     renderMoreMasterStudents(initialBatch);
 
-    if (preserveScroll && prevScrollTop > 0) {
-      dom.studentsMasterList.scrollTop = prevScrollTop;
+    // إرجاع نفس موضع التمرير: نحمّل بطاقات إضافية لحد ما الموضع القديم يبقى متاح
+    if (prevScrollTop > 0) {
+      let guard = 0;
+      while (appState.renderedCount < filtered.length &&
+             (dom.studentsMasterList.scrollHeight - dom.studentsMasterList.clientHeight) < prevScrollTop &&
+             guard < 80) {
+        renderMoreMasterStudents();
+        guard++;
+      }
     }
   }
 
@@ -1005,13 +1256,26 @@ function applyMasterFilters(options = {}) {
       const el = dom.studentsMasterList.querySelector(`.student-list-item[data-id="${prevSelectedId}"]`);
       if (el) el.classList.add('selected');
     }
-  } else if (!keepSelection || !appState.currentStudentId) {
+  } else if (!keepSelection || !appState.currentStudentId || !filtered.some(item => item.id === appState.currentStudentId)) {
+    // لو الطالب المفتوح حالياً خارج نتيجة الفلترة: لو ده تحديث بيانات (مش تغيير فلتر) ننزل على اللي تحته
+    // بنفس الترتيب بدل ما نرجع لأول واحد، ولو المستخدم هو اللي غيّر الفلتر نبدأ من أول طالب مطابق
     if (filtered.length > 0) {
-      selectStudent(filtered[0].id);
+      const fallbackIndex = (preserveScroll && prevSelectedIndex >= 0)
+        ? Math.min(prevSelectedIndex, filtered.length - 1)
+        : 0;
+      selectStudent(filtered[fallbackIndex].id);
     } else {
       appState.currentStudentId = null;
       renderStudentDetailWorkstation();
     }
+  }
+
+  // ضبط نهائي لموضع التمرير بعد كل خطوات إعادة الرسم (يمنع أي قفزة للأعلى أو للأسفل)
+  if (dom.studentsMasterList) {
+    dom.studentsMasterList.scrollTop = prevScrollTop;
+  }
+  if (prevPageScroll > 0) {
+    window.scrollTo(0, prevPageScroll);
   }
 }
 
@@ -1052,6 +1316,11 @@ function renderMoreMasterStudents(customBatchSize) {
           <span class="sli-code">📌 ${escapeHtml(s.code || '---')}</span>
           <span>•</span>
           <span>${escapeHtml(s.faculty || '---')}</span>
+        </div>
+        <div class="sli-meta sli-extra-meta">
+          <span class="sli-level">🎓 ${escapeHtml(item.level || defaultStudentLevel)}</span>
+          <span>•</span>
+          <span class="sli-enroll ${item.enrollmentStatus ? getEnrollmentStatusInfo(item.enrollmentStatus).badgeClass : 'unspecified'}">${escapeHtml(item.enrollmentStatus || 'حالة القيد غير مسجلة')}</span>
         </div>
       </div>
       <div>
@@ -1127,6 +1396,16 @@ function renderStudentDetailWorkstation() {
   dom.cardStudentNationalId.textContent = student.nationalId || '---';
   dom.cardStudentPhone.textContent = student.phone || '---';
   dom.cardParentPhone.textContent = student.parentPhone || '---';
+
+  // الفرقة الدراسية وحالة القيد ونوع الشهادة
+  const levelLabel = getStudentLevel(student);
+  const enrollInfo = getEnrollmentStatusInfo(student.enrollmentStatus);
+  if (dom.cardStudentLevel) dom.cardStudentLevel.textContent = levelLabel;
+  if (dom.cardStudentEnrollment) {
+    dom.cardStudentEnrollment.textContent = enrollInfo.label;
+    dom.cardStudentEnrollment.style.color = enrollInfo.isActive ? 'var(--success-color)' : '#b45309';
+  }
+  if (dom.cardStudentCertificate) dom.cardStudentCertificate.textContent = student.certificateType || '---';
 
   // تحديد الأفاتار وشارة النوع
   const gInfo = getStudentGenderInfo(student);
@@ -1533,6 +1812,9 @@ function copyCurrentStudentField(field, targetEl = null) {
     name: { val: student.name, label: 'اسم الطالب' },
     code: { val: student.code, label: 'كود الطالب' },
     faculty: { val: student.faculty, label: 'كلية الطالب' },
+    level: { val: getStudentLevel(student), label: 'الفرقة الدراسية' },
+    enrollmentStatus: { val: student.enrollmentStatus, label: 'حالة القيد' },
+    certificateType: { val: student.certificateType, label: 'نوع الشهادة' },
     nationalId: { val: student.nationalId, label: 'الرقم القومي (14 رقم)' },
     phone: { val: student.phone, label: 'رقم هاتف الطالب' },
     parentPhone: { val: student.parentPhone, label: 'رقم هاتف ولي الأمر' }
@@ -1567,6 +1849,9 @@ function copyCurrentStudentAllData() {
     `• كود الطالب: ${student.code || 'غير مسجل'}`,
     `• الرقم القومي: ${student.nationalId || 'غير مسجل'}`,
     `• الكلية: ${student.faculty || 'غير محددة'}`,
+    `• الفرقة الدراسية: ${getStudentLevel(student)}`,
+    `• حالة القيد: ${(student.enrollmentStatus || 'غير مسجلة')}`,
+    `• نوع الشهادة: ${(student.certificateType || 'غير مسجل')}`,
     `• هاتف الطالب: ${student.phone || 'غير مسجل'}`,
     `• هاتف ولي الأمر: ${student.parentPhone || 'غير مسجل'}`,
     `• موعد تسليم الكلية: ${deadline.day} (${deadline.date})`,
@@ -1612,6 +1897,9 @@ function copyStudentFullProfile(studentId, event = null) {
     `• كود الطالب: ${student.code || 'غير مسجل'}`,
     `• الرقم القومي: ${student.nationalId || 'غير مسجل'}`,
     `• الكلية: ${student.faculty || 'غير محددة'}`,
+    `• الفرقة الدراسية: ${getStudentLevel(student)}`,
+    `• حالة القيد: ${(student.enrollmentStatus || 'غير مسجلة')}`,
+    `• نوع الشهادة: ${(student.certificateType || 'غير مسجل')}`,
     `• هاتف الطالب: ${student.phone || 'غير مسجل'}`,
     `• هاتف ولي الأمر: ${student.parentPhone || 'غير مسجل'}`,
     `• موعد تسليم الكلية: ${deadline.day} (${deadline.date})`,
@@ -1885,6 +2173,9 @@ function openEditStudentModal(studentId) {
   if (dom.formStudentGender) {
     dom.formStudentGender.value = student.gender || 'auto';
   }
+  if (dom.formStudentLevel) dom.formStudentLevel.value = getStudentLevel(student);
+  if (dom.formStudentEnrollment) dom.formStudentEnrollment.value = student.enrollmentStatus || '';
+  if (dom.formStudentCertificate) dom.formStudentCertificate.value = student.certificateType || '';
 
   dom.studentModalTitle.textContent = '✏️ تعديل بيانات الطالب وولي الأمر';
   openModal('add-student-modal');
@@ -1923,6 +2214,9 @@ if (dom.studentForm) {
       nationalId: dom.formStudentNationalId.value.trim(),
       phone: dom.formStudentPhone.value.trim(),
       parentPhone: dom.formParentPhone.value.trim(),
+      level: dom.formStudentLevel ? (dom.formStudentLevel.value || defaultStudentLevel) : defaultStudentLevel,
+      enrollmentStatus: dom.formStudentEnrollment ? dom.formStudentEnrollment.value.trim() : '',
+      certificateType: dom.formStudentCertificate ? dom.formStudentCertificate.value.trim() : '',
       gender: genderVal
     };
 
@@ -1974,6 +2268,9 @@ function exportFilteredStudentsToExcel() {
       "الاسم الكامل": s.name || '',
       "النوع": gInfo.label,
       "الكلية": s.faculty || '',
+      "الفرقة الدراسية": getStudentLevel(s),
+      "حالة القيد": s.enrollmentStatus || '',
+      "نوع الشهادة": s.certificateType || '',
       "الرقم القومي": s.nationalId || '',
       "رقم هاتف الطالب": s.phone || '',
       "رقم هاتف ولي الأمر": s.parentPhone || '',
@@ -2096,7 +2393,7 @@ if (dom.userExportExcelBtn) {
     appState.facultyFilter = 'all';
     appState.missingItemFilter = 'all';
     appState.searchQuery = '';
-    applyMasterFilters();
+    applyMasterFiltersFromFilterChange();
     exportFilteredStudentsToExcel();
   });
 }
@@ -2134,6 +2431,13 @@ function printFilteredReportCleanly() {
 
   const activeFaculty = isReportsView ? appReportsState.facultyFilter : appState.facultyFilter;
   const facultyText = activeFaculty === 'all' ? 'جميع كليات الجامعة' : activeFaculty;
+
+  const activeLevel = isReportsView ? (appReportsState.levelFilter || 'all') : (appState.levelFilter || 'all');
+  const activeEnroll = (isReportsView && appReportsState.enrollmentFilter && appReportsState.enrollmentFilter !== 'all')
+    ? appReportsState.enrollmentFilter : 'كل حالات القيد';
+  const activeCert = (isReportsView && appReportsState.certificateFilter && appReportsState.certificateFilter !== 'all')
+    ? appReportsState.certificateFilter : 'كل الشهادات';
+  const levelText = activeLevel === 'all' ? 'كل الفرق' : activeLevel;
 
   let missingDocText = 'جميع المستندات';
   const activeMissing = isReportsView ? appReportsState.missingDocFilter : appState.missingItemFilter;
@@ -2235,6 +2539,9 @@ function printFilteredReportCleanly() {
       <!-- محددات التقرير والإحصائية بناءً على الفلاتر النشطة -->
       <div class="print-filter-summary-box">
         <div class="p-filter-pill"><strong>🏛️ الكلية:</strong> ${escapeHtml(facultyText)}</div>
+        <div class="p-filter-pill"><strong>🎓 الفرقة:</strong> ${escapeHtml(levelText)}</div>
+        <div class="p-filter-pill"><strong>📌 حالة القيد:</strong> ${escapeHtml(activeEnroll)}</div>
+        <div class="p-filter-pill"><strong>🎓 نوع الشهادة:</strong> ${escapeHtml(activeCert)}</div>
         <div class="p-filter-pill"><strong>👥 النوع:</strong> ${escapeHtml(genderText)}</div>
         <div class="p-filter-pill"><strong>📁 حالة الملف:</strong> ${escapeHtml(statusText)}</div>
         <div class="p-filter-pill"><strong>📋 المستند الناقص:</strong> ${escapeHtml(missingDocText)}</div>
@@ -2416,6 +2723,9 @@ window.printFilteredReportCleanly = printFilteredReportCleanly;
 const appReportsState = {
   statusFilter: 'all',
   facultyFilter: 'all',
+  levelFilter: 'all',
+  enrollmentFilter: 'all',
+  certificateFilter: 'all',
   genderFilter: 'all',
   missingDocFilter: 'all',
   whatsappFilter: 'all',
@@ -2465,7 +2775,39 @@ function populateReportsFacultyFilter(faculties) {
     }).join('');
   if (faculties.includes(curr)) {
     dom.repFilterFaculty.value = curr;
+  } else {
+    dom.repFilterFaculty.value = 'all';
   }
+}
+
+// فلتر حالة القيد — القيم تُبنى من البيانات الفعلية
+function populateReportsEnrollmentFilter() {
+  if (!dom.repFilterEnrollment) return;
+  const curr = dom.repFilterEnrollment.value || 'all';
+  const values = new Set();
+  (fastSearchIndex || []).forEach(item => {
+    const v = (item.student.enrollmentStatus || '').trim();
+    if (v) values.add(v);
+  });
+  dom.repFilterEnrollment.innerHTML = '<option value="all">📌 كل حالات القيد</option>' +
+    Array.from(values).sort().map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+  dom.repFilterEnrollment.value = values.has(curr) ? curr : 'all';
+  appReportsState.enrollmentFilter = dom.repFilterEnrollment.value;
+}
+
+// فلتر نوع الشهادة (المؤهل الدراسي) — القيم تُبنى من البيانات الفعلية
+function populateReportsCertificateFilter() {
+  if (!dom.repFilterCertificate) return;
+  const curr = dom.repFilterCertificate.value || 'all';
+  const values = new Set();
+  (fastSearchIndex || []).forEach(item => {
+    const v = (item.student.certificateType || '').trim();
+    if (v) values.add(v);
+  });
+  dom.repFilterCertificate.innerHTML = '<option value="all">🎓 كل الشهادات</option>' +
+    Array.from(values).sort().map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+  dom.repFilterCertificate.value = values.has(curr) ? curr : 'all';
+  appReportsState.certificateFilter = dom.repFilterCertificate.value;
 }
 
 function populateReportsMissingDocsFilter() {
@@ -2487,6 +2829,15 @@ function renderActiveFilterTag() {
   }
   if (appReportsState.facultyFilter !== 'all') {
     parts.push(`كلية: ${appReportsState.facultyFilter}`);
+  }
+  if (appReportsState.levelFilter && appReportsState.levelFilter !== 'all') {
+    parts.push(`فرقة: ${appReportsState.levelFilter}`);
+  }
+  if (appReportsState.enrollmentFilter && appReportsState.enrollmentFilter !== 'all') {
+    parts.push(`قيد: ${appReportsState.enrollmentFilter}`);
+  }
+  if (appReportsState.certificateFilter && appReportsState.certificateFilter !== 'all') {
+    parts.push(`شهادة: ${appReportsState.certificateFilter}`);
   }
   if (appReportsState.genderFilter && appReportsState.genderFilter !== 'all') {
     parts.push(`النوع: ${appReportsState.genderFilter === 'male' ? 'ذكور 👨' : 'إناث 👩'}`);
@@ -2536,7 +2887,7 @@ function renderMissingDocsBreakdown(countMap) {
 }
 
 // حساب إحصائيات الكليات المجمعة والنوع ونسب الإنجاز
-function calculateFacultyStatistics(targetFaculty = null) {
+function calculateFacultyStatistics(targetFaculty = null, filters = null) {
   if (!fastSearchIndex) return { list: [], totalAll: 0, completedAll: 0, incompleteAll: 0, emptyAll: 0, malesAll: 0, femalesAll: 0, rateAll: 0 };
 
   const facultiesMap = {};
@@ -2547,12 +2898,58 @@ function calculateFacultyStatistics(targetFaculty = null) {
   let malesAll = 0;
   let femalesAll = 0;
 
+  // نطاق الفلترة: يلتزم بكل الفلاتر المختارة في صفحة التقارير
+  let scope;
+  if (typeof filters === 'string') {
+    scope = { level: filters };
+  } else if (filters && typeof filters === 'object') {
+    scope = filters;
+  } else {
+    scope = {
+      level: appReportsState.levelFilter,
+      faculty: appReportsState.facultyFilter,
+      enrollment: appReportsState.enrollmentFilter,
+      certificate: appReportsState.certificateFilter,
+      status: appReportsState.statusFilter,
+      gender: appReportsState.genderFilter,
+      missingDoc: appReportsState.missingDocFilter
+    };
+  }
+
+  const levelScope = scope.level || 'all';
+  const facultyScope = (targetFaculty && targetFaculty !== 'all') ? targetFaculty : (scope.faculty || 'all');
+
   for (let i = 0; i < fastSearchIndex.length; i++) {
     const item = fastSearchIndex[i];
+
+    if (levelScope !== 'all' && item.level !== levelScope) {
+      continue;
+    }
+
+    if (scope.enrollment && scope.enrollment !== 'all' && (item.student.enrollmentStatus || '') !== scope.enrollment) {
+      continue;
+    }
+
+    if (scope.certificate && scope.certificate !== 'all' && (item.student.certificateType || '') !== scope.certificate) {
+      continue;
+    }
+
+    if (scope.status && scope.status !== 'all' && item.status !== scope.status) {
+      continue;
+    }
+
+    if (scope.gender && scope.gender !== 'all' && item.gender !== scope.gender) {
+      continue;
+    }
+
+    if (scope.missingDoc && scope.missingDoc !== 'all' && !(item.missingItemIds || []).includes(scope.missingDoc)) {
+      continue;
+    }
+
     const rawF = (item.faculty || '').trim();
     const fName = rawF || 'غير محدد';
 
-    if (targetFaculty && targetFaculty !== 'all' && rawF !== targetFaculty) {
+    if (facultyScope !== 'all' && rawF !== facultyScope) {
       continue;
     }
 
@@ -2614,7 +3011,7 @@ function calculateFacultyStatistics(targetFaculty = null) {
 // رسم وبناء جدول إحصائيات الكليات المجمعة
 function renderFacultyStatisticsTable() {
   if (!dom.facultyStatsTableBody) return;
-  const stats = calculateFacultyStatistics();
+  const stats = calculateFacultyStatistics(null, appReportsState.levelFilter);
 
   if (dom.repFacultyCountBadge) {
     dom.repFacultyCountBadge.textContent = `${stats.list.length} كليات`;
@@ -2737,7 +3134,10 @@ function applyReportsFilters() {
 
   const status = appReportsState.statusFilter;
   const faculty = appReportsState.facultyFilter;
+  const level = appReportsState.levelFilter || 'all';
   const gender = appReportsState.genderFilter || 'all';
+  const enrollment = appReportsState.enrollmentFilter || 'all';
+  const certificate = appReportsState.certificateFilter || 'all';
   const missingDoc = appReportsState.missingDocFilter;
   const whatsapp = appReportsState.whatsappFilter;
   const query = appReportsState.searchQuery;
@@ -2770,6 +3170,21 @@ function applyReportsFilters() {
 
     // 2. فلتر الكلية
     if (faculty !== 'all' && item.faculty !== faculty) {
+      continue;
+    }
+
+    // 2-ب. فلتر الفرقة الدراسية
+    if (level !== 'all' && item.level !== level) {
+      continue;
+    }
+
+    // 2-ج. فلتر حالة القيد
+    if (enrollment !== 'all' && (s.enrollmentStatus || '') !== enrollment) {
+      continue;
+    }
+
+    // 2-د. فلتر نوع الشهادة
+    if (certificate !== 'all' && (s.certificateType || '') !== certificate) {
       continue;
     }
 
@@ -2872,7 +3287,7 @@ function renderReportsTable() {
   if (list.length === 0) {
     dom.reportTableBody.innerHTML = `
       <tr>
-        <td colspan="11" style="text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
+        <td colspan="12" style="text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
           <div style="font-size: 2.2rem; margin-bottom: 0.5rem;">🔍</div>
           <div style="font-weight: 700; font-size: 1rem;">لا توجد سجلات مطابقة لمعايير الفلترة المحددة</div>
           <p style="font-size: 0.85rem; margin-top: 0.25rem;">جرب تغيير خيارات الفلترة أو تفريغ البحث</p>
@@ -2949,6 +3364,11 @@ function renderReportsTable() {
           <span class="table-copyable-val" onclick="copyStudentFieldById('${item.id}', 'name', event)" title="انقر لنسخ اسم الطالب">${escapeHtml(s.name || 'بدون اسم')} <span class="table-copy-icon">📋</span></span>
         </td>
         <td>${escapeHtml(s.faculty || '-')}</td>
+        <td style="text-align: center; font-size: 0.78rem; line-height: 1.6;">
+          <div style="font-weight: 700;">🎓 ${escapeHtml(item.level || defaultStudentLevel)}</div>
+          <div style="color: ${getEnrollmentStatusInfo(s.enrollmentStatus).isActive ? '#047857' : '#b45309'};">${escapeHtml(s.enrollmentStatus || 'غير مسجلة')}</div>
+          ${s.certificateType ? `<div style="color: var(--text-muted); font-size: 0.72rem;">${escapeHtml(s.certificateType)}</div>` : ''}
+        </td>
         <td style="text-align: center; font-family: monospace;">
           <span class="table-copyable-val" onclick="copyStudentFieldById('${item.id}', 'nationalId', event)" title="انقر لنسخ الرقم القومي">${escapeHtml(s.nationalId || '-')} <span class="table-copy-icon">📋</span></span>
         </td>
@@ -2991,6 +3411,9 @@ function exportReportsToExcel() {
       "كود الطالب": s.code || '',
       "الاسم الكامل": s.name || '',
       "الكلية": s.faculty || '',
+      "الفرقة الدراسية": getStudentLevel(s),
+      "حالة القيد": s.enrollmentStatus || '',
+      "نوع الشهادة": s.certificateType || '',
       "الرقم القومي": s.nationalId || '',
       "النوع (الجنس)": gInfo ? gInfo.label : '',
       "رقم هاتف الطالب": s.phone || '',
@@ -3023,7 +3446,7 @@ function exportReportsToExcel() {
 
 // تصدير جدول إحصائيات الكليات والنوع إلى ملف Excel
 function exportFacultyStatisticsToExcel() {
-  const stats = calculateFacultyStatistics();
+  const stats = calculateFacultyStatistics(null, appReportsState.levelFilter);
   if (!stats || stats.list.length === 0) {
     showToast('لا توجد بيانات كليات للتصدير', 'warning');
     return;
@@ -3073,16 +3496,24 @@ function printFacultyStatisticsReportCleanly(targetFaculty = null) {
   const todayStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
   const timeStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
 
-  const stats = calculateFacultyStatistics(targetFaculty);
+  const stats = calculateFacultyStatistics(targetFaculty, appReportsState.levelFilter);
   if (!stats || stats.list.length === 0) {
     showToast('لا توجد بيانات إحصائية متاحة للطباعة', 'warning');
     return;
   }
 
   const isSingleFaculty = !!targetFaculty && targetFaculty !== 'all';
-  const reportMainTitle = isSingleFaculty 
+  const statsScopeParts = [];
+  statsScopeParts.push('الفرقة: ' + ((appReportsState.levelFilter && appReportsState.levelFilter !== 'all') ? appReportsState.levelFilter : 'كل الفرق'));
+  statsScopeParts.push('الكلية: ' + (appReportsState.facultyFilter !== 'all' ? appReportsState.facultyFilter : 'كل الكليات'));
+  if (appReportsState.enrollmentFilter && appReportsState.enrollmentFilter !== 'all') statsScopeParts.push('حالة القيد: ' + appReportsState.enrollmentFilter);
+  if (appReportsState.certificateFilter && appReportsState.certificateFilter !== 'all') statsScopeParts.push('الشهادة: ' + appReportsState.certificateFilter);
+  if (appReportsState.statusFilter && appReportsState.statusFilter !== 'all') statsScopeParts.push('حالة الملف: ' + appReportsState.statusFilter);
+  if (appReportsState.genderFilter && appReportsState.genderFilter !== 'all') statsScopeParts.push('النوع: ' + (appReportsState.genderFilter === 'male' ? 'ذكور' : 'إناث'));
+  const statsLevelLabel = statsScopeParts.join(' | ');
+  const reportMainTitle = (isSingleFaculty 
     ? `بيان إحصائيات استلام ملفات الطلاب والنوع — ${escapeHtml(targetFaculty)}`
-    : `بيان الإحصائيات الشاملة لكليات الجامعة وتوزيع الحالات والنوع`;
+    : `بيان الإحصائيات الشاملة لكليات الجامعة وتوزيع الحالات والنوع`) + ' — ' + escapeHtml(statsLevelLabel);
 
   const facultyRowsHtml = stats.list.map((f, idx) => {
     const mPct = f.total > 0 ? Math.round((f.males / f.total) * 100) : 0;
@@ -3249,6 +3680,31 @@ if (dom.repFilterFaculty) {
   });
 }
 
+if (dom.repFilterLevel) {
+  dom.repFilterLevel.addEventListener('change', () => {
+    appReportsState.levelFilter = dom.repFilterLevel.value;
+    refreshReportsFacultyFilterForLevel();
+    if (dom.repFilterFaculty && appReportsState.facultyFilter !== dom.repFilterFaculty.value) {
+      appReportsState.facultyFilter = dom.repFilterFaculty.value;
+    }
+    applyReportsFilters();
+  });
+}
+
+if (dom.repFilterEnrollment) {
+  dom.repFilterEnrollment.addEventListener('change', () => {
+    appReportsState.enrollmentFilter = dom.repFilterEnrollment.value;
+    applyReportsFilters();
+  });
+}
+
+if (dom.repFilterCertificate) {
+  dom.repFilterCertificate.addEventListener('change', () => {
+    appReportsState.certificateFilter = dom.repFilterCertificate.value;
+    applyReportsFilters();
+  });
+}
+
 if (dom.repFilterGender) {
   dom.repFilterGender.addEventListener('change', () => {
     appReportsState.genderFilter = dom.repFilterGender.value;
@@ -3294,6 +3750,9 @@ if (dom.reportResetFiltersBtn) {
   dom.reportResetFiltersBtn.addEventListener('click', () => {
     appReportsState.statusFilter = 'all';
     appReportsState.facultyFilter = 'all';
+    appReportsState.levelFilter = 'all';
+    appReportsState.enrollmentFilter = 'all';
+    appReportsState.certificateFilter = 'all';
     appReportsState.genderFilter = 'all';
     appReportsState.missingDocFilter = 'all';
     appReportsState.whatsappFilter = 'all';
@@ -3301,6 +3760,9 @@ if (dom.reportResetFiltersBtn) {
 
     if (dom.repFilterStatus) dom.repFilterStatus.value = 'all';
     if (dom.repFilterFaculty) dom.repFilterFaculty.value = 'all';
+    if (dom.repFilterLevel) dom.repFilterLevel.value = 'all';
+    if (dom.repFilterEnrollment) dom.repFilterEnrollment.value = 'all';
+    if (dom.repFilterCertificate) dom.repFilterCertificate.value = 'all';
     if (dom.repFilterGender) dom.repFilterGender.value = 'all';
     if (dom.repFilterMissingDoc) dom.repFilterMissingDoc.value = 'all';
     if (dom.repFilterWhatsapp) dom.repFilterWhatsapp.value = 'all';
@@ -3711,100 +4173,388 @@ if (dom.resetParentWaTemplateBtn) {
   });
 }
 
+// ==========================================
+// استيراد الطلاب من ملفات Excel (كشوف الجامعة)
+// ==========================================
+
+// تنظيف أي قيمة مستوردة وضمان عدم فقد الأرقام أو تحولها لصيغة علمية
+function sanitizeImportedText(val) {
+  if (val === null || val === undefined) return '';
+  let str = String(val).trim();
+  if (str === 'nan' || str === 'NaN' || str === 'undefined' || str === 'null') return '';
+  if (/^[+-]?\d+(\.\d+)?[eE][+-]?\d+$/.test(str)) {
+    try {
+      const num = Number(str);
+      str = BigInt(Math.round(num)).toString();
+    } catch (e) {}
+  }
+  if (/^\d+\.0$/.test(str)) {
+    str = str.replace(/\.0$/, '');
+  }
+  return convertArabicNumeralsToLatin(str).trim();
+}
+
+// تطبيع عنوان العمود للمقارنة (توحيد الهمزات والتاء المربوطة والمسافات)
+function normalizeImportHeaderKey(text) {
+  if (text === null || text === undefined) return '';
+  return normalizeArabicForSearch(String(text)).replace(/\s+/g, ' ').trim();
+}
+
+// الأعمدة التي لها مقابل في نموذج بيانات التطبيق
+const importColumnAliases = {
+  name: ['اسم الطالب', 'الاسم الكامل', 'اسم الطالب الكامل', 'الاسم', 'اسم'],
+  code: ['كود الطالب', 'الكود', 'كود'],
+  nationalId: ['الرقم القومي', 'رقم قومي'],
+  phone: ['المحمول', 'رقم المحمول', 'رقم هاتف الطالب', 'هاتف الطالب', 'الهاتف', 'الموبايل', 'تليفون', 'رقم التليفون'],
+  parentPhone: ['رقم هاتف ولي الامر', 'هاتف ولي الامر', 'ولي الامر'],
+  faculty: ['الكلية', 'المعهد'],
+  level: ['الفرقة', 'الفرقة الدراسية', 'السنة الدراسية', 'المستوى'],
+  enrollmentStatus: ['حالة القيد', 'القيد'],
+  certificateType: ['نوع الشهادة', 'المؤهل الدراسي', 'المؤهل', 'الشهادة'],
+  gender: ['النوع', 'نوع الطالب']
+};
+
+// الأسماء العربية للحقول داخل تقرير الاستيراد
+const importFieldLabels = {
+  name: 'اسم الطالب',
+  code: 'كود الطالب',
+  nationalId: 'الرقم القومي',
+  phone: 'هاتف الطالب',
+  parentPhone: 'هاتف ولي الأمر',
+  faculty: 'الكلية',
+  level: 'الفرقة الدراسية',
+  enrollmentStatus: 'حالة القيد',
+  certificateType: 'نوع الشهادة',
+  gender: 'النوع'
+};
+
+// إيجاد صف العناوين داخل الكشف (بعض الكشوف بها صفوف فارغة قبل العناوين)
+function findImportHeaderRow(rows) {
+  const maxScan = Math.min(rows.length, 15);
+  let fallback = null;
+  for (let r = 0; r < maxScan; r++) {
+    const cells = rows[r] || [];
+    const keys = cells.map(normalizeImportHeaderKey);
+    const hasCode = keys.some(k => k === 'كود الطالب' || k === 'كود' || k === 'الكود');
+    const hasName = keys.some(k => k === 'اسم الطالب' || k === 'الاسم الكامل' || k === 'الاسم');
+    if (hasCode && hasName) return r;
+    if (fallback === null && (hasCode || hasName)) fallback = r;
+  }
+  return fallback;
+}
+
+// تحليل ورقة الكشف: مطابقة الأعمدة ثم استخراج الطلاب
+function parseImportSheetRows(rows, options = {}) {
+  const fileName = options.fileName || '';
+  const forcedFaculty = options.faculty && options.faculty !== 'auto' ? options.faculty : '';
+  const forcedLevel = options.level && options.level !== 'auto' ? (normalizeLevelName(options.level) || options.level) : '';
+
+  const headerRowIndex = findImportHeaderRow(rows);
+  if (headerRowIndex === null || headerRowIndex === undefined) {
+    return { ok: false, error: 'لم يتم العثور على صف عناوين يحتوي على «كود الطالب» و«إسم الطالب» داخل الملف.' };
+  }
+
+  const headerCells = (rows[headerRowIndex] || []).map(c => String(c === null || c === undefined ? '' : c).trim());
+  const headerKeys = headerCells.map(normalizeImportHeaderKey);
+  const usedIndexes = new Set();
+  const columnMap = {};
+
+  // المرحلة الأولى: مطابقة تامة لاسم العمود
+  Object.keys(importColumnAliases).forEach(field => {
+    const aliases = importColumnAliases[field].map(normalizeImportHeaderKey);
+    for (let a = 0; a < aliases.length; a++) {
+      const target = aliases[a];
+      for (let c = 0; c < headerKeys.length; c++) {
+        if (usedIndexes.has(c)) continue;
+        if (/[a-z]/i.test(headerCells[c])) continue; // تجاهل الأعمدة اللاتينية مثل (EN)
+        if (headerKeys[c] === target) {
+          columnMap[field] = c;
+          usedIndexes.add(c);
+          break;
+        }
+      }
+      if (columnMap[field] !== undefined) break;
+    }
+  });
+
+  // المرحلة الثانية: مطابقة جزئية لما لم يُطابق بعد
+  Object.keys(importColumnAliases).forEach(field => {
+    if (columnMap[field] !== undefined) return;
+    const aliases = importColumnAliases[field].map(normalizeImportHeaderKey);
+    for (let c = 0; c < headerKeys.length; c++) {
+      if (usedIndexes.has(c)) continue;
+      if (/[a-z]/i.test(headerCells[c])) continue;
+      const key = headerKeys[c];
+      if (!key || key.length < 4) continue;
+      if (aliases.some(t => t.length >= 4 && key.includes(t))) {
+        columnMap[field] = c;
+        usedIndexes.add(c);
+        break;
+      }
+    }
+  });
+
+  if (columnMap.name === undefined || columnMap.code === undefined) {
+    return { ok: false, error: 'الملف لا يحتوي على عمودي «إسم الطالب» و«كود الطالب» المطلوبين.' };
+  }
+
+  const fileFaculty = forcedFaculty || detectFacultyFromText(fileName);
+  const fileLevel = forcedLevel || normalizeLevelName(fileName) || defaultStudentLevel;
+
+  const students = [];
+  let skippedInvalid = 0;
+
+  for (let r = headerRowIndex + 1; r < rows.length; r++) {
+    const row = rows[r] || [];
+    const getVal = field => {
+      const idx = columnMap[field];
+      if (idx === undefined) return '';
+      return sanitizeImportedText(row[idx]);
+    };
+
+    const name = getVal('name').replace(/\s+/g, ' ').trim();
+    const code = getVal('code').replace(/\s+/g, ' ').trim();
+
+    if (!name && !code) continue;
+
+    // استبعاد صفوف الإجماليات أو العناوين المتكررة
+    if (!code || !/\d{3,}/.test(code)) {
+      if (!name || normalizeImportHeaderKey(name) === 'اسم الطالب') continue;
+      skippedInvalid++;
+      continue;
+    }
+
+    let phone = getVal('phone');
+    let parentPhone = getVal('parentPhone');
+    if (phone.length === 10 && /^1[0125]\d{8}$/.test(phone)) phone = '0' + phone;
+    if (parentPhone.length === 10 && /^1[0125]\d{8}$/.test(parentPhone)) parentPhone = '0' + parentPhone;
+
+    const genderText = normalizeArabicForSearch(getVal('gender'));
+    let explicitGender = 'auto';
+    if (genderText.includes('ذكر') || genderText === 'male' || genderText === 'm') {
+      explicitGender = 'male';
+    } else if (genderText.includes('انث') || genderText === 'female' || genderText === 'f') {
+      explicitGender = 'female';
+    }
+
+    const rowFaculty = getVal('faculty') || fileFaculty;
+    const rowLevel = normalizeLevelName(getVal('level')) || fileLevel;
+
+    students.push({
+      name,
+      code,
+      faculty: rowFaculty,
+      nationalId: getVal('nationalId').replace(/\D/g, ''),
+      gender: explicitGender,
+      phone,
+      parentPhone,
+      level: rowLevel,
+      enrollmentStatus: getVal('enrollmentStatus'),
+      certificateType: getVal('certificateType')
+    });
+  }
+
+  const mapped = {};
+  Object.keys(columnMap).forEach(field => {
+    mapped[field] = headerCells[columnMap[field]];
+  });
+  const unmapped = headerCells.filter((h, i) => h && !usedIndexes.has(i));
+
+  return {
+    ok: true,
+    headerRowIndex,
+    mapped,
+    unmapped,
+    faculty: fileFaculty,
+    level: fileLevel,
+    students,
+    skippedInvalid
+  };
+}
+
+// عرض تقرير تفصيلي بنتيجة الاستيراد داخل نافذة الإعدادات
+function renderImportReport(fileReports, totals) {
+  const box = document.getElementById('import-report-box');
+  if (!box) return;
+  const rowsHtml = fileReports.map(r => {
+    if (!r.ok) {
+      return `<tr><td style="text-align:right; padding:0.35rem;">${escapeHtml(r.file)}</td><td colspan="5" style="padding:0.35rem; color:#b91c1c;">⚠️ ${escapeHtml(r.error || 'تعذر قراءة الملف')}</td></tr>`;
+    }
+    const mappedText = Object.keys(r.mapped).map(k => importFieldLabels[k] || k).join(' · ');
+    const unmappedText = (r.unmapped && r.unmapped.length)
+      ? `<br><span style="color:#b45309;">اتجاهل: ${escapeHtml(r.unmapped.join(' · '))}</span>`
+      : '';
+    return `<tr>
+      <td style="text-align:right; padding:0.35rem; font-weight:700;">${escapeHtml(r.file)}</td>
+      <td style="text-align:center; padding:0.35rem;">${r.rows}</td>
+      <td style="text-align:center; padding:0.35rem; color:#047857; font-weight:700;">${r.added}</td>
+      <td style="text-align:center; padding:0.35rem;">${r.dup}</td>
+      <td style="text-align:center; padding:0.35rem;">${escapeHtml(r.faculty || '—')}<br><span style="font-size:0.72rem;">${escapeHtml(r.level || '—')}</span></td>
+      <td style="padding:0.35rem; font-size:0.72rem;">${escapeHtml(mappedText)}${unmappedText}</td>
+    </tr>`;
+  }).join('');
+
+  box.innerHTML = `
+    <div style="margin-top:1rem; border:1px solid var(--border-color); border-radius:10px; padding:0.75rem; background:var(--bg-hover);">
+      <div style="font-weight:800; margin-bottom:0.5rem;">
+        📋 تقرير الاستيراد — أُضيف ${totals.addedCount} طالب، مكرر ${totals.duplicateCount}، صفوف غير صالحة ${totals.invalidCount}
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+          <thead>
+            <tr>
+              <th style="text-align:right; padding:0.35rem;">الملف</th>
+              <th style="padding:0.35rem;">صفوف</th>
+              <th style="padding:0.35rem;">أُضيف</th>
+              <th style="padding:0.35rem;">مكرر</th>
+              <th style="padding:0.35rem;">الكلية / الفرقة</th>
+              <th style="text-align:right; padding:0.35rem;">الحقول اللي اتسجلت</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
 // استيراد الطلاب من ملف Excel
 if (dom.excelImportFile) {
-  dom.excelImportFile.addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+  dom.excelImportFile.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
 
-    const reader = new FileReader();
-    reader.onload = function(evt) {
+    const levelChoice = dom.importLevelSelect ? dom.importLevelSelect.value : 'auto';
+    const facultyChoice = dom.importFacultySelect ? dom.importFacultySelect.value : 'auto';
+    const skipDuplicates = dom.importSkipDuplicates ? dom.importSkipDuplicates.checked : true;
+
+    // فهرس الأكواد والأرقام القومية الموجودة فعلاً لمنع أي تكرار أو مساس بالداتا الحالية
+    const existingCodes = new Set();
+    const existingNationalIds = new Set();
+    Object.values(appState.students || {}).forEach(st => {
+      if (!st) return;
+      const c = sanitizeImportedText(st.code);
+      const n = sanitizeImportedText(st.nationalId).replace(/\D/g, '');
+      if (c) existingCodes.add(c);
+      if (n) existingNationalIds.add(n);
+    });
+
+    const updates = {};
+    let addedCount = 0;
+    let duplicateCount = 0;
+    let invalidCount = 0;
+    const fileReports = [];
+
+    const reportBox = document.getElementById('import-report-box');
+    if (reportBox) {
+      reportBox.innerHTML = '<div style="margin-top:1rem; padding:0.75rem; font-weight:700;">⏳ جاري قراءة الملفات وتحليل الأعمدة...</div>';
+    }
+
+    for (let f = 0; f < files.length; f++) {
+      const file = files[f];
       try {
-        const data = new Uint8Array(evt.target.result);
-        const workbook = XLSX.read(data, { type: 'array', raw: false, cellText: true });
-        const firstSheetName = workbook.SheetNames[0];
-        const sheet = workbook.Sheets[firstSheetName];
-        const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
+        const buffer = await file.arrayBuffer();
+        const workbook = XLSX.read(new Uint8Array(buffer), { type: 'array', raw: false, cellText: true });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false, blankrows: false });
+        const parsed = parseImportSheetRows(rows, { fileName: file.name, faculty: facultyChoice, level: levelChoice });
 
-        if (!rows || rows.length === 0) {
-          showToast('ملف Excel فارغ أو لا يحتوي على صفوف بيانات', 'warning');
-          return;
+        if (!parsed.ok) {
+          fileReports.push({ file: file.name, ok: false, error: parsed.error, rows: 0, added: 0, dup: 0 });
+          continue;
         }
 
-        // دالة تنظيف البيانات لضمان عدم فقد أي أرقام أو تحولها لصيغة علمية
-        function sanitizeImportedText(val) {
-          if (val === null || val === undefined) return '';
-          let str = String(val).trim();
-          if (/^[+-]?\d+(\.\d+)?[eE][+-]?\d+$/.test(str)) {
-            try {
-              const num = Number(str);
-              str = BigInt(Math.round(num)).toString();
-            } catch (e) {}
+        let fileAdded = 0;
+        let fileDup = 0;
+        parsed.students.forEach(st => {
+          const codeKey = sanitizeImportedText(st.code);
+          const nidKey = sanitizeImportedText(st.nationalId).replace(/\D/g, '');
+          const isDuplicate = (codeKey && existingCodes.has(codeKey)) || (nidKey && existingNationalIds.has(nidKey));
+          if (skipDuplicates && isDuplicate) {
+            fileDup++;
+            duplicateCount++;
+            return;
           }
-          if (/^\d+\.0$/.test(str)) {
-            str = str.replace(/\.0$/, '');
-          }
-          return convertArabicNumeralsToLatin(str).trim();
-        }
+          if (codeKey) existingCodes.add(codeKey);
+          if (nidKey) existingNationalIds.add(nidKey);
 
-        let addedCount = 0;
-        const updates = {};
-
-        rows.forEach(row => {
-          // البحث عن الحقول بمرونة ودقة تامة بدون فقد
-          const name = String(row['الاسم الكامل'] || row['اسم الطالب'] || row['الاسم'] || row['name'] || '').trim();
-          const code = sanitizeImportedText(row['كود الطالب'] || row['الكود'] || row['كود'] || row['code'] || '');
-          const faculty = String(row['الكلية'] || row['faculty'] || '').trim();
-          const nationalId = sanitizeImportedText(row['الرقم القومي'] || row['الرقم_القومي'] || row['nationalId'] || '');
-          let phone = sanitizeImportedText(row['رقم هاتف الطالب'] || row['هاتف الطالب'] || row['الهاتف'] || row['phone'] || '');
-          let parentPhone = sanitizeImportedText(row['رقم هاتف ولي الأمر'] || row['هاتف ولي الأمر'] || row['parentPhone'] || '');
-
-          const rawGender = String(row['النوع'] || row['الجنس'] || row['النوع (ذكر/أنثى)'] || row['gender'] || '').trim().toLowerCase();
-          let explicitGender = 'auto';
-          if (rawGender.includes('ذكر') || rawGender === 'male' || rawGender === 'm') {
-            explicitGender = 'male';
-          } else if (rawGender.includes('أنثى') || rawGender.includes('انثى') || rawGender === 'female' || rawGender === 'f') {
-            explicitGender = 'female';
-          }
-
-          if (phone.length === 10 && /^1[0125]\d{8}$/.test(phone)) phone = '0' + phone;
-          if (parentPhone.length === 10 && /^1[0125]\d{8}$/.test(parentPhone)) parentPhone = '0' + parentPhone;
-
-          if (name || code) {
-            const newKey = db.ref('students').push().key;
-            updates[`students/${newKey}`] = {
-              name,
-              code,
-              faculty,
-              nationalId,
-              gender: explicitGender,
-              phone,
-              parentPhone,
-              received: false,
-              files: {},
-              createdAt: Date.now()
-            };
-            addedCount++;
-          }
+          const newKey = db.ref('students').push().key;
+          updates[`students/${newKey}`] = {
+            name: st.name,
+            code: st.code,
+            faculty: st.faculty || '',
+            nationalId: st.nationalId || '',
+            gender: st.gender || 'auto',
+            phone: st.phone || '',
+            parentPhone: st.parentPhone || '',
+            level: st.level || defaultStudentLevel,
+            enrollmentStatus: st.enrollmentStatus || '',
+            certificateType: st.certificateType || '',
+            received: false,
+            files: {},
+            createdAt: Date.now()
+          };
+          fileAdded++;
+          addedCount++;
         });
 
-        if (addedCount > 0) {
-          db.ref().update(updates).then(() => {
-            showToast(`تم استيراد ${addedCount} طالب بنجاح من ملف Excel`, 'success');
-            logActivity('استيراد Excel', `استيراد ${addedCount} طالب جديد`);
-            closeModal('settings-modal');
-          }).catch(err => {
-            showToast('حدث خطأ أثناء استيراد البيانات: ' + err.message, 'error');
-          });
-        } else {
-          showToast('لم يتم العثور على أعمدة بيانات مطابقة في الملف', 'error');
-        }
+        invalidCount += parsed.skippedInvalid || 0;
+        fileReports.push({
+          file: file.name,
+          ok: true,
+          rows: parsed.students.length,
+          added: fileAdded,
+          dup: fileDup,
+          invalid: parsed.skippedInvalid || 0,
+          faculty: parsed.faculty,
+          level: parsed.level,
+          mapped: parsed.mapped,
+          unmapped: parsed.unmapped
+        });
       } catch (err) {
-        showToast('فشل قراءة ملف Excel: ' + err.message, 'error');
+        fileReports.push({ file: file.name, ok: false, error: err.message, rows: 0, added: 0, dup: 0 });
       }
+    }
+
+    renderImportReport(fileReports, { addedCount, duplicateCount, invalidCount });
+
+    if (addedCount === 0) {
+      showToast('لم تتم إضافة أي طالب جديد: كل الصفوف إما مكررة أو غير صالحة. راجع تقرير الاستيراد في الأسفل.', 'warning');
       e.target.value = '';
-    };
-    reader.readAsArrayBuffer(file);
+      return;
+    }
+
+    // الحفظ على Firebase على دفعات صغيرة لضمان عدم تجاوز حدود التحديث
+    const entries = Object.entries(updates);
+    const chunkSize = 200;
+    let savedCount = 0;
+    try {
+      for (let i = 0; i < entries.length; i += chunkSize) {
+        const chunk = {};
+        entries.slice(i, i + chunkSize).forEach(([k, v]) => { chunk[k] = v; });
+        await db.ref().update(chunk);
+        savedCount += chunkSize;
+        if (entries.length > chunkSize) {
+          let pl = document.getElementById('import-progress-line');
+          if (!pl && reportBox) {
+            pl = document.createElement('div');
+            pl.id = 'import-progress-line';
+            pl.style.cssText = 'margin-top:0.6rem; font-weight:800; color:#b45309;';
+            reportBox.appendChild(pl);
+          }
+          if (pl) {
+            const done = Math.min(savedCount, entries.length);
+            const pct = Math.round((done / entries.length) * 100);
+            pl.textContent = `⏳ جاري الحفظ... ${done} من ${entries.length} (${pct}%)`;
+          }
+        }
+      }
+      showToast(`تم استيراد ${addedCount} طالب بنجاح${duplicateCount ? ` (تم تخطي ${duplicateCount} سجل مكرر)` : ''}`, 'success');
+      logActivity('استيراد Excel', `استيراد ${addedCount} طالب من ${files.length} ملف — الفرقة: ${levelChoice === 'auto' ? 'تلقائي' : levelChoice}`);
+    } catch (err) {
+      showToast('تم تحضير البيانات لكن فشل الحفظ على Firebase: ' + err.message, 'error');
+    }
+    e.target.value = '';
   });
 }
 
@@ -3884,7 +4634,7 @@ dom.quickChips.forEach(chip => {
     dom.quickChips.forEach(c => c.classList.remove('active'));
     chip.classList.add('active');
     appState.statusFilter = chip.dataset.status;
-    applyMasterFilters();
+    applyMasterFiltersFromFilterChange();
   });
 });
 
@@ -3895,7 +4645,7 @@ if (dom.studentSearchInput) {
     if (dom.searchClearBtn) {
       dom.searchClearBtn.style.display = appState.searchQuery ? 'block' : 'none';
     }
-    applyMasterFilters();
+    applyMasterFiltersFromFilterChange();
   }, 25));
 }
 
@@ -3904,7 +4654,7 @@ if (dom.searchClearBtn) {
     dom.studentSearchInput.value = '';
     dom.searchClearBtn.style.display = 'none';
     appState.searchQuery = '';
-    applyMasterFilters();
+    applyMasterFiltersFromFilterChange();
     dom.studentSearchInput.focus();
   });
 }
@@ -3912,14 +4662,26 @@ if (dom.searchClearBtn) {
 if (dom.missingItemFilter) {
   dom.missingItemFilter.addEventListener('change', () => {
     appState.missingItemFilter = dom.missingItemFilter.value;
-    applyMasterFilters();
+    applyMasterFiltersFromFilterChange();
   });
 }
 
 if (dom.facultyFilter) {
   dom.facultyFilter.addEventListener('change', () => {
     appState.facultyFilter = dom.facultyFilter.value;
-    applyMasterFilters();
+    applyMasterFiltersFromFilterChange();
+  });
+}
+
+if (dom.levelFilter) {
+  dom.levelFilter.addEventListener('change', () => {
+    appState.levelFilter = dom.levelFilter.value;
+    refreshFacultyFilterForLevel();
+    if (dom.facultyFilter && appState.facultyFilter !== dom.facultyFilter.value) {
+      appState.facultyFilter = dom.facultyFilter.value;
+    }
+    updateHeaderStatsFromIndex();
+    applyMasterFiltersFromFilterChange();
   });
 }
 
@@ -3929,14 +4691,16 @@ if (dom.resetFiltersBtn) {
     appState.searchQuery = '';
     appState.missingItemFilter = 'all';
     appState.facultyFilter = 'all';
+    appState.levelFilter = 'all';
 
     dom.quickChips.forEach(c => c.classList.toggle('active', c.dataset.status === 'all'));
     if (dom.studentSearchInput) dom.studentSearchInput.value = '';
     if (dom.searchClearBtn) dom.searchClearBtn.style.display = 'none';
     if (dom.missingItemFilter) dom.missingItemFilter.value = 'all';
     if (dom.facultyFilter) dom.facultyFilter.value = 'all';
+    if (dom.levelFilter) dom.levelFilter.value = 'all';
 
-    applyMasterFilters();
+    applyMasterFiltersFromFilterChange();
     showToast('تمت إعادة تعيين كافة الفلاتر', 'info');
   });
 }
@@ -3955,7 +4719,7 @@ headerStatsBinds.forEach(({ id, status }) => {
     el.addEventListener('click', () => {
       appState.statusFilter = status;
       dom.quickChips.forEach(c => c.classList.toggle('active', c.dataset.status === status));
-      applyMasterFilters();
+      applyMasterFiltersFromFilterChange();
     });
   }
 });
@@ -4070,6 +4834,8 @@ document.addEventListener('DOMContentLoaded', () => {
   loadInstantLocalCache();
   populateMissingItemsFilter();
   populateReportsMissingDocsFilter();
+  populateReportsEnrollmentFilter();
+  populateReportsCertificateFilter();
   renderSettingsFileItems();
   initFirebaseListeners();
 });
