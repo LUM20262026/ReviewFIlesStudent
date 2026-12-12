@@ -781,6 +781,27 @@ body {
   border-color: #fca5a5;
 }
 
+/* على الشاشات القصيرة (لابتوب 768px) نضغط مسافات الفلاتر قليلاً حتى تبقى قائمة الطلاب مريحة */
+@media (max-height: 900px) {
+  .master-advanced-filters {
+    gap: 0.3rem;
+    padding: 0.4rem 0.55rem;
+  }
+
+  .filter-box-row {
+    gap: 0.15rem;
+  }
+
+  .filter-box-label {
+    font-size: 0.72rem;
+  }
+
+  .select-filter {
+    padding: 0.28rem 0.7rem 0.28rem 1.7rem !important;
+    font-size: 0.79rem !important;
+  }
+}
+
 /* 4. شريط عدد النتائج المعروضة */
 .master-results-bar {
   margin: 0.25rem 0.65rem 0.2rem;

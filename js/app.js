@@ -70,6 +70,8 @@ const appState = {
   missingItemFilter: "all",
   facultyFilter: "all",
   levelFilter: "all",
+  enrollmentFilter: "all",
+  certificateFilter: "all",
   filteredList: [],
   renderedCount: 0,
   chunkSize: 60,
@@ -117,6 +119,8 @@ const dom = {
   missingItemFilter: document.getElementById('user-wa-missing-item-filter'),
   facultyFilter: document.getElementById('user-wa-faculty-filter'),
   levelFilter: document.getElementById('user-wa-level-filter'),
+  enrollmentFilter: document.getElementById('user-wa-enrollment-filter'),
+  certificateFilter: document.getElementById('user-wa-certificate-filter'),
   resetFiltersBtn: document.getElementById('reset-filters-btn'),
   visibleStudentsCount: document.getElementById('visible-students-count'),
   filterActiveIndicator: document.getElementById('filter-active-indicator'),
@@ -743,10 +747,14 @@ function loadInstantLocalCache() {
 function getScopedIndex() {
   const level = appState.levelFilter || 'all';
   const faculty = appState.facultyFilter || 'all';
-  if (level === 'all' && faculty === 'all') return fastSearchIndex;
+  const enrollment = appState.enrollmentFilter || 'all';
+  const certificate = appState.certificateFilter || 'all';
+  if (level === 'all' && faculty === 'all' && enrollment === 'all' && certificate === 'all') return fastSearchIndex;
   return fastSearchIndex.filter(item =>
     (level === 'all' || item.level === level) &&
-    (faculty === 'all' || item.faculty === faculty)
+    (faculty === 'all' || item.faculty === faculty) &&
+    (enrollment === 'all' || (item.enrollmentStatus || '') === enrollment) &&
+    (certificate === 'all' || (item.certificateType || '') === certificate)
   );
 }
 
@@ -977,6 +985,10 @@ function rebuildFastSearchIndex(options = {}) {
   populateLevelFilter(sortedLevels);
   populateReportsLevelFilter(sortedLevels);
 
+  // تحديث قوائم حالة القيد ونوع الشهادة في شاشة المراجعة من البيانات الفعلية
+  if (typeof populateMasterEnrollmentFilter === 'function') populateMasterEnrollmentFilter();
+  if (typeof populateMasterCertificateFilter === 'function') populateMasterCertificateFilter();
+
   // تحديث قوائم حالة القيد ونوع الشهادة في التقارير من البيانات الفعلية
   if (typeof populateReportsEnrollmentFilter === 'function') populateReportsEnrollmentFilter();
   if (typeof populateReportsCertificateFilter === 'function') populateReportsCertificateFilter();
@@ -1045,6 +1057,15 @@ function refreshIndexInMemoryWithoutRebuildingDOM() {
 
   // تحديث عدادات شريط الهيدر والفلاتر السريعة
   updateHeaderStatsFromIndex();
+
+  // تحديث قوائم حالة القيد ونوع الشهادة لو تغيّرت بياناتها (إضافة/تعديل طالب)
+  const prevEnrollFilter = appState.enrollmentFilter;
+  const prevCertFilter = appState.certificateFilter;
+  if (typeof populateMasterEnrollmentFilter === 'function') populateMasterEnrollmentFilter();
+  if (typeof populateMasterCertificateFilter === 'function') populateMasterCertificateFilter();
+  if (prevEnrollFilter !== appState.enrollmentFilter || prevCertFilter !== appState.certificateFilter) {
+    applyMasterFilters({ preserveScroll: true, maintainCount: true, keepSelection: true });
+  }
 
   // تحديث بطاقات الطلاب المعروضة حالياً في القائمة مباشرة دون أي وميض أو تدمير للـ DOM
   if (dom.studentsMasterList) {
@@ -1126,6 +1147,38 @@ function populateFacultyFilter(faculties) {
   }
 }
 
+// فلتر حالة القيد في شاشة المراجعة — القيم تُبنى من البيانات الفعلية (نفس أسلوب شاشة التقارير)
+function populateMasterEnrollmentFilter() {
+  if (!dom.enrollmentFilter) return;
+  const curr = dom.enrollmentFilter.value || 'all';
+  const values = new Set();
+  (fastSearchIndex || []).forEach(item => {
+    const v = (item.enrollmentStatus || (item.student && item.student.enrollmentStatus) || '').trim();
+    if (v) values.add(v);
+  });
+  const list = Array.from(values).sort();
+  dom.enrollmentFilter.innerHTML = '<option value="all">🏷️ كل حالات القيد (عرض جميع الحالات)</option>' +
+    list.map(v => `<option value="${escapeHtml(v)}">🏷️ ${escapeHtml(v)}</option>`).join('');
+  dom.enrollmentFilter.value = list.includes(curr) ? curr : 'all';
+  appState.enrollmentFilter = dom.enrollmentFilter.value;
+}
+
+// فلتر نوع الشهادة الثانوية في شاشة المراجعة — القيم تُبنى من البيانات الفعلية
+function populateMasterCertificateFilter() {
+  if (!dom.certificateFilter) return;
+  const curr = dom.certificateFilter.value || 'all';
+  const values = new Set();
+  (fastSearchIndex || []).forEach(item => {
+    const v = (item.certificateType || (item.student && item.student.certificateType) || '').trim();
+    if (v) values.add(v);
+  });
+  const list = Array.from(values).sort();
+  dom.certificateFilter.innerHTML = '<option value="all">🎖️ كل الشهادات (عرض جميع الشهادات)</option>' +
+    list.map(v => `<option value="${escapeHtml(v)}">🎖️ ${escapeHtml(v)}</option>`).join('');
+  dom.certificateFilter.value = list.includes(curr) ? curr : 'all';
+  appState.certificateFilter = dom.certificateFilter.value;
+}
+
 function populateMissingItemsFilter() {
   if (dom.missingItemFilter) {
     const currentVal = dom.missingItemFilter.value;
@@ -1169,6 +1222,8 @@ function applyMasterFilters(options = {}) {
   const faculty = appState.facultyFilter;
   const level = appState.levelFilter;
   const missingItem = appState.missingItemFilter;
+  const enrollment = appState.enrollmentFilter || 'all';
+  const certificate = appState.certificateFilter || 'all';
 
   const cleanDigits = convertArabicNumeralsToLatin(query).replace(/\D/g, '');
   const isPureDigits = cleanDigits.length > 0 && /^\d+$/.test(convertArabicNumeralsToLatin(query).trim());
@@ -1189,6 +1244,12 @@ function applyMasterFilters(options = {}) {
 
     // فلتر الفرقة الدراسية
     if (level !== 'all' && item.level !== level) continue;
+
+    // فلتر حالة القيد
+    if (enrollment !== 'all' && (item.enrollmentStatus || '') !== enrollment) continue;
+
+    // فلتر نوع الشهادة الثانوية
+    if (certificate !== 'all' && (item.certificateType || '') !== certificate) continue;
 
     // فلتر المستند الناقص
     if (missingItem !== 'all') {
@@ -1225,7 +1286,8 @@ function applyMasterFilters(options = {}) {
     dom.visibleStudentsCount.textContent = filtered.length.toLocaleString();
   }
 
-  const isFilteredActive = status !== 'all' || faculty !== 'all' || level !== 'all' || missingItem !== 'all' || !!query;
+  const isFilteredActive = status !== 'all' || faculty !== 'all' || level !== 'all' || missingItem !== 'all' ||
+    enrollment !== 'all' || certificate !== 'all' || !!query;
   if (dom.filterActiveIndicator) {
     dom.filterActiveIndicator.style.display = isFilteredActive ? 'inline-block' : 'none';
   }
@@ -2388,11 +2450,23 @@ if (dom.exportExcelBtn) {
 
 if (dom.userExportExcelBtn) {
   dom.userExportExcelBtn.addEventListener('click', () => {
-    // تصدير كل الطلاب
+    // تصدير كل الطلاب: نصفّر كل الفلاتر (بما فيها حالة القيد ونوع الشهادة والفرقة) قبل التصدير
     appState.statusFilter = 'all';
     appState.facultyFilter = 'all';
+    appState.levelFilter = 'all';
     appState.missingItemFilter = 'all';
+    appState.enrollmentFilter = 'all';
+    appState.certificateFilter = 'all';
     appState.searchQuery = '';
+    dom.quickChips.forEach(c => c.classList.toggle('active', c.dataset.status === 'all'));
+    if (dom.studentSearchInput) dom.studentSearchInput.value = '';
+    if (dom.searchClearBtn) dom.searchClearBtn.style.display = 'none';
+    if (dom.missingItemFilter) dom.missingItemFilter.value = 'all';
+    if (dom.facultyFilter) dom.facultyFilter.value = 'all';
+    if (dom.levelFilter) dom.levelFilter.value = 'all';
+    if (dom.enrollmentFilter) dom.enrollmentFilter.value = 'all';
+    if (dom.certificateFilter) dom.certificateFilter.value = 'all';
+    updateHeaderStatsFromIndex();
     applyMasterFiltersFromFilterChange();
     exportFilteredStudentsToExcel();
   });
@@ -2433,10 +2507,14 @@ function printFilteredReportCleanly() {
   const facultyText = activeFaculty === 'all' ? 'جميع كليات الجامعة' : activeFaculty;
 
   const activeLevel = isReportsView ? (appReportsState.levelFilter || 'all') : (appState.levelFilter || 'all');
-  const activeEnroll = (isReportsView && appReportsState.enrollmentFilter && appReportsState.enrollmentFilter !== 'all')
-    ? appReportsState.enrollmentFilter : 'كل حالات القيد';
-  const activeCert = (isReportsView && appReportsState.certificateFilter && appReportsState.certificateFilter !== 'all')
-    ? appReportsState.certificateFilter : 'كل الشهادات';
+  const enrollFilterValue = isReportsView
+    ? (appReportsState.enrollmentFilter || 'all')
+    : (appState.enrollmentFilter || 'all');
+  const certFilterValue = isReportsView
+    ? (appReportsState.certificateFilter || 'all')
+    : (appState.certificateFilter || 'all');
+  const activeEnroll = (enrollFilterValue && enrollFilterValue !== 'all') ? enrollFilterValue : 'كل حالات القيد';
+  const activeCert = (certFilterValue && certFilterValue !== 'all') ? certFilterValue : 'كل الشهادات';
   const levelText = activeLevel === 'all' ? 'كل الفرق' : activeLevel;
 
   let missingDocText = 'جميع المستندات';
@@ -2540,8 +2618,8 @@ function printFilteredReportCleanly() {
       <div class="print-filter-summary-box">
         <div class="p-filter-pill"><strong>🏛️ الكلية:</strong> ${escapeHtml(facultyText)}</div>
         <div class="p-filter-pill"><strong>🎓 الفرقة:</strong> ${escapeHtml(levelText)}</div>
-        <div class="p-filter-pill"><strong>📌 حالة القيد:</strong> ${escapeHtml(activeEnroll)}</div>
-        <div class="p-filter-pill"><strong>🎓 نوع الشهادة:</strong> ${escapeHtml(activeCert)}</div>
+        <div class="p-filter-pill"><strong>🏷️ حالة القيد:</strong> ${escapeHtml(activeEnroll)}</div>
+        <div class="p-filter-pill"><strong>🎖️ نوع الشهادة:</strong> ${escapeHtml(activeCert)}</div>
         <div class="p-filter-pill"><strong>👥 النوع:</strong> ${escapeHtml(genderText)}</div>
         <div class="p-filter-pill"><strong>📁 حالة الملف:</strong> ${escapeHtml(statusText)}</div>
         <div class="p-filter-pill"><strong>📋 المستند الناقص:</strong> ${escapeHtml(missingDocText)}</div>
@@ -4685,6 +4763,22 @@ if (dom.levelFilter) {
   });
 }
 
+if (dom.enrollmentFilter) {
+  dom.enrollmentFilter.addEventListener('change', () => {
+    appState.enrollmentFilter = dom.enrollmentFilter.value;
+    updateHeaderStatsFromIndex();
+    applyMasterFiltersFromFilterChange();
+  });
+}
+
+if (dom.certificateFilter) {
+  dom.certificateFilter.addEventListener('change', () => {
+    appState.certificateFilter = dom.certificateFilter.value;
+    updateHeaderStatsFromIndex();
+    applyMasterFiltersFromFilterChange();
+  });
+}
+
 if (dom.resetFiltersBtn) {
   dom.resetFiltersBtn.addEventListener('click', () => {
     appState.statusFilter = 'all';
@@ -4692,6 +4786,8 @@ if (dom.resetFiltersBtn) {
     appState.missingItemFilter = 'all';
     appState.facultyFilter = 'all';
     appState.levelFilter = 'all';
+    appState.enrollmentFilter = 'all';
+    appState.certificateFilter = 'all';
 
     dom.quickChips.forEach(c => c.classList.toggle('active', c.dataset.status === 'all'));
     if (dom.studentSearchInput) dom.studentSearchInput.value = '';
@@ -4699,7 +4795,10 @@ if (dom.resetFiltersBtn) {
     if (dom.missingItemFilter) dom.missingItemFilter.value = 'all';
     if (dom.facultyFilter) dom.facultyFilter.value = 'all';
     if (dom.levelFilter) dom.levelFilter.value = 'all';
+    if (dom.enrollmentFilter) dom.enrollmentFilter.value = 'all';
+    if (dom.certificateFilter) dom.certificateFilter.value = 'all';
 
+    updateHeaderStatsFromIndex();
     applyMasterFiltersFromFilterChange();
     showToast('تمت إعادة تعيين كافة الفلاتر', 'info');
   });
@@ -4836,6 +4935,8 @@ document.addEventListener('DOMContentLoaded', () => {
   populateReportsMissingDocsFilter();
   populateReportsEnrollmentFilter();
   populateReportsCertificateFilter();
+  populateMasterEnrollmentFilter();
+  populateMasterCertificateFilter();
   renderSettingsFileItems();
   initFirebaseListeners();
 });
