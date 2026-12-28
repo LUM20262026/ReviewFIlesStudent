@@ -2539,6 +2539,32 @@ function printFilteredReportCleanly() {
   const activeGender = isReportsView ? (appReportsState.genderFilter || 'all') : 'all';
   const genderText = activeGender === 'male' ? 'الذكور (بنين) 👨' : (activeGender === 'female' ? 'الإناث (بنات) 👩' : 'الكل (بنين وبنات)');
 
+  // سطر المسمى فوق الجدول — بيتولّد من الفلتر النشط، ومفيش سطر لو مفيش فلتر
+  const scopeParts = [];
+  if (activeFaculty && activeFaculty !== 'all') scopeParts.push('كلية ' + activeFaculty);
+  if (activeLevel && activeLevel !== 'all') scopeParts.push(activeLevel);
+  if (enrollFilterValue && enrollFilterValue !== 'all') scopeParts.push('حالة القيد: ' + enrollFilterValue);
+  if (certFilterValue && certFilterValue !== 'all') scopeParts.push('نوع الشهادة: ' + certFilterValue);
+  if (activeGender === 'male') scopeParts.push('الذكور');
+  else if (activeGender === 'female') scopeParts.push('الإناث');
+  if (activeStatus === 'completed') scopeParts.push('الملفات المكتملة');
+  else if (activeStatus === 'incomplete') scopeParts.push('الملفات الناقصة');
+  else if (activeStatus === 'empty') scopeParts.push('لم يسلّموا بعد');
+  if (isReportsView && appReportsState.searchQuery) scopeParts.push('بحث: "' + appReportsState.searchQuery + '"');
+
+  let reportScopeLine = '';
+  if (activeMissing !== 'all') {
+    const isCertificate = /الثانوية/.test(missingDocText);
+    const docName = isCertificate ? 'شهادة الثانوية العامة أو ما يعادلها' : missingDocText.replace(/^أصل\s+/, '');
+    reportScopeLine = `كشف الطلاب الغير مستوفين (${docName})`;
+    if (scopeParts.length > 0) reportScopeLine += ' — ' + scopeParts.join(' — ');
+  } else if (scopeParts.length > 0) {
+    reportScopeLine = 'كشف طلاب ' + scopeParts.join(' — ');
+  }
+
+  // عنوان الكشف: المتولّد من الفلتر، ولو مفيش فلتر عنوان عام
+  const reportTitle = reportScopeLine || 'كشف الطلاب';
+
   let extraFilterPill = '';
   if (isReportsView) {
     const extraParts = [];
@@ -2569,10 +2595,6 @@ function printFilteredReportCleanly() {
     if (item.gender === 'male') mCount++;
     else if (item.gender === 'female') fCount++;
   });
-
-  const reportMainTitle = isReportsView 
-    ? 'كشف حصر وتقارير ملفات الطلاب — الفلترة الشاملة' 
-    : 'كشف حصر ومتابعة استلام ملفات الطلاب الجدد';
 
   const rowsHtml = printList.map((item, idx) => {
     const s = item.student;
@@ -2607,22 +2629,22 @@ function printFilteredReportCleanly() {
       <!-- ترويسة التقرير الرسمية -->
       <div class="print-official-header">
         <div class="p-header-right">
-          <div class="p-gov-title">جمهورية مصر العربية</div>
-          <div class="p-min-title">وزارة التعليم العالي والبحث العلمي</div>
           <div class="p-univ-title">جامعة اللوتس — Lotus University</div>
           <div class="p-dept-title">الإدارة العامة لشؤون الطلاب والتعليم</div>
         </div>
         <div class="p-header-center">
           <img src="assets/lotus_logo.png" alt="شعار جامعة اللوتس" class="p-lotus-logo-img">
-          <h1 class="p-report-main-title">${reportMainTitle}</h1>
-          <div class="p-academic-year">العام الجامعي 2026 / 2027</div>
         </div>
         <div class="p-header-left">
           <div class="p-meta-line">تاريخ الطباعة: <strong>${todayStr}</strong></div>
           <div class="p-meta-line">وقت الإصدار: <strong>${timeStr}</strong></div>
-          <div class="p-meta-line">إجمالي الكشف: <strong>${printList.length} ${printList.length === 1 ? 'طالب' : (printList.length === 2 ? 'طالبان' : (printList.length <= 10 ? 'طلاب' : 'طالب'))}</strong></div>
+          <div class="p-meta-line">إجمالي الكشف: <strong>${printList.length === 1 ? 'طالب واحد' : (printList.length === 2 ? 'طالبان' : (printList.length <= 10 ? printList.length + ' طلاب' : printList.length + ' طالبًا'))}</strong></div>
         </div>
       </div>
+
+      <!-- عنوان الكشف — بيتولّد من الفلتر النشط -->
+      <h1 class="p-report-main-title p-title-standalone">${escapeHtml(reportTitle)}</h1>
+      <div class="p-academic-year p-academic-year-below">العام الجامعي 2026 / 2027</div>
 
       <!-- جدول البيانات الرسمي المطبوع -->
       <table class="print-official-table">
@@ -2654,12 +2676,6 @@ function printFilteredReportCleanly() {
         <div class="p-sig-space"></div>
       </div>
 
-      <!-- تذييل التقرير الرسمي -->
-      <div class="print-official-footer">
-        <span>منظومة متابعة استلام ملفات الطلاب الجدد — جامعة اللوتس</span>
-        <span>•</span>
-        <span>تصميم وتطوير: <strong>المهندس بولس سمير (Eng. Boles Samir)</strong> © 2026</span>
-      </div>
     </div>
   `;
 
@@ -3602,8 +3618,6 @@ function printFacultyStatisticsReportCleanly(targetFaculty = null) {
       <!-- ترويسة التقرير الرسمية المدمجة والفاخرة لجامعة اللوتس -->
       <div class="print-official-header">
         <div class="p-header-right">
-          <div class="p-gov-title">جمهورية مصر العربية</div>
-          <div class="p-min-title">وزارة التعليم العالي والبحث العلمي</div>
           <div class="p-univ-title">جامعة اللوتس — Lotus University</div>
           <div class="p-dept-title">الإدارة العامة لشؤون الطلاب والتعليم</div>
         </div>
@@ -3702,14 +3716,6 @@ function printFacultyStatisticsReportCleanly(targetFaculty = null) {
         <div class="p-sig-space"></div>
       </div>
 
-      <!-- تذييل التقرير الرسمي المطبوع في صفحة واحدة -->
-      <div class="print-official-footer">
-        <span>منظومة متابعة واستلام ملفات الطلاب الجدد — جامعة اللوتس بمحافظة المنيا</span>
-        <span>•</span>
-        <span>تصميم وتطوير: <strong>المهندس بولس سمير (Eng. Boles Samir)</strong> © 2026</span>
-        <span>•</span>
-        <span>صفحة 1 من 1 (بيان إحصائي معتمد وموثق)</span>
-      </div>
     </div>
   `;
 

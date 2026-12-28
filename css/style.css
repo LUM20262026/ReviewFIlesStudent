@@ -3520,6 +3520,8 @@ body {
   }
 
   .print-official-table td {
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
     padding: 5px 6px !important;
     border: 1px solid #94a3b8 !important;
     vertical-align: middle !important;
@@ -3672,6 +3674,11 @@ body {
     font-size: 10pt !important;
     font-weight: 800 !important;
     color: #0f172a !important;
+  }
+
+  .p-academic-year-below {
+    text-align: center !important;
+    margin: 0 0 8px !important;
   }
 
   /* عنوان التقرير في سطر مستقل تحت الهيدر */
