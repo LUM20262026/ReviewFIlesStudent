@@ -3481,6 +3481,16 @@ body {
     font-size: 9pt !important;
   }
 
+  /* سطر توضيحي مكان شريط الفلاتر — محاذاة لجهة واحدة */
+  .print-scope-line {
+    text-align: right !important;
+    font-size: 10pt !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+    margin: 0 0 7px 0 !important;
+    padding: 0 !important;
+  }
+
   /* الجدول الرسمي المطبوع */
   .print-official-table {
     width: 100% !important;
@@ -3499,11 +3509,11 @@ body {
   }
 
   .print-official-table th {
-    background-color: #0f172a !important;
-    color: #ffffff !important;
+    background-color: #e2e8f0 !important;
+    color: #0f172a !important;
     font-weight: 800 !important;
     padding: 6px 6px !important;
-    border: 1px solid #0f172a !important;
+    border: 1px solid #94a3b8 !important;
     text-align: center !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
@@ -3622,6 +3632,19 @@ body {
     print-color-adjust: exact !important;
   }
 
+  .print-official-table tbody tr.p-total-row td {
+    background: #f1f5f9 !important;
+  }
+
+  /* عنوان التقرير في سطر مستقل تحت الهيدر */
+  .p-title-standalone {
+    text-align: center !important;
+    font-size: 12pt !important;
+    font-weight: 900 !important;
+    color: #0f172a !important;
+    margin: 2px 0 6px !important;
+  }
+
   /* إيصال الاستلام المطبوع للطالب */
   .official-print-receipt {
     max-width: 720px !important;
@@ -3723,6 +3746,16 @@ body {
     font-size: 8pt !important;
     margin: 3px 0 4px !important;
     padding-right: 5px !important;
+  }
+
+  .single-page-stats .print-scope-line {
+    font-size: 8pt !important;
+    margin: 2px 0 4px !important;
+  }
+
+  .single-page-stats .p-title-standalone {
+    font-size: 10pt !important;
+    margin: 1px 0 4px !important;
   }
 
   .single-page-stats .print-official-table {

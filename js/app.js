@@ -2492,6 +2492,18 @@ function printFilteredReportCleanly() {
     return;
   }
 
+  // طلاب مستبعدون من الكشف المطبوع فقط (لا يُحذفون من بيانات النظام ولا من الشاشة ولا من التصدير)
+  const PRINT_EXCLUDED_STUDENT_CODES = ['26810274']; // كنزي محمد ممدوح احمد — الصيدلة
+  const printList = list.filter(item => {
+    const code = String((item && item.student && item.student.code) || '').trim();
+    return !PRINT_EXCLUDED_STUDENT_CODES.includes(code);
+  });
+
+  if (printList.length === 0) {
+    showToast('لا توجد بيانات طلاب مطابقة للطباعة بناءً على الفلاتر المحددة', 'warning');
+    return;
+  }
+
   const printArea = dom.printArea;
   const todayStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
   const timeStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
@@ -2549,7 +2561,7 @@ function printFilteredReportCleanly() {
 
   // حساب الأعداد الإحصائية للكشف
   let cCount = 0, iCount = 0, eCount = 0, mCount = 0, fCount = 0;
-  list.forEach(item => {
+  printList.forEach(item => {
     if (item.status === 'completed') cCount++;
     else if (item.status === 'incomplete') iCount++;
     else eCount++;
@@ -2562,7 +2574,7 @@ function printFilteredReportCleanly() {
     ? 'كشف حصر وتقارير ملفات الطلاب — الفلترة الشاملة' 
     : 'كشف حصر ومتابعة استلام ملفات الطلاب الجدد';
 
-  const rowsHtml = list.map((item, idx) => {
+  const rowsHtml = printList.map((item, idx) => {
     const s = item.student;
     const missingStr = item.missingItems && item.missingItems.length > 0 
       ? item.missingItems.join('، ') 
@@ -2609,29 +2621,12 @@ function printFilteredReportCleanly() {
         <div class="p-header-left">
           <div class="p-meta-line">تاريخ الطباعة: <strong>${todayStr}</strong></div>
           <div class="p-meta-line">وقت الإصدار: <strong>${timeStr}</strong></div>
-          <div class="p-meta-line">إجمالي الكشف: <strong>${list.length} طالب</strong></div>
-          <div class="p-meta-engineer">إشراف وتصميم: <strong>م. بولس سمير</strong></div>
+          <div class="p-meta-line">إجمالي الكشف: <strong>${printList.length} ${printList.length === 1 ? 'طالب' : (printList.length === 2 ? 'طالبان' : (printList.length <= 10 ? 'طلاب' : 'طالب'))}</strong></div>
         </div>
       </div>
 
-      <!-- محددات التقرير والإحصائية بناءً على الفلاتر النشطة -->
-      <div class="print-filter-summary-box">
-        <div class="p-filter-pill"><strong>🏛️ الكلية:</strong> ${escapeHtml(facultyText)}</div>
-        <div class="p-filter-pill"><strong>🎓 الفرقة:</strong> ${escapeHtml(levelText)}</div>
-        <div class="p-filter-pill"><strong>🏷️ حالة القيد:</strong> ${escapeHtml(activeEnroll)}</div>
-        <div class="p-filter-pill"><strong>🎖️ نوع الشهادة:</strong> ${escapeHtml(activeCert)}</div>
-        <div class="p-filter-pill"><strong>👥 النوع:</strong> ${escapeHtml(genderText)}</div>
-        <div class="p-filter-pill"><strong>📁 حالة الملف:</strong> ${escapeHtml(statusText)}</div>
-        <div class="p-filter-pill"><strong>📋 المستند الناقص:</strong> ${escapeHtml(missingDocText)}</div>
-        ${extraFilterPill}
-        <div class="p-filter-stats">
-          <span>مكتمل: <strong>${cCount}</strong></span> |
-          <span>ناقص: <strong>${iCount}</strong></span> |
-          <span>لم يسلّم: <strong>${eCount}</strong></span> |
-          <span>ذكور: <strong>${mCount}</strong></span> |
-          <span>إناث: <strong>${fCount}</strong></span>
-        </div>
-      </div>
+      <!-- سطر توضيحي مكان شريط الفلاتر (على الجنب، مش في نص الصفحة) -->
+      <div class="print-scope-line">كشف الطلاب الغير مستوفين لشهادة الثانوية العامة أو ما يعادلها</div>
 
       <!-- جدول البيانات الرسمي المطبوع -->
       <table class="print-official-table">
@@ -2654,27 +2649,6 @@ function printFilteredReportCleanly() {
           ${rowsHtml}
         </tbody>
       </table>
-
-      <!-- كتلة التوقيعات والاعتماد الرسمي -->
-      <div class="print-signatures-section">
-        <div class="p-sig-box">
-          <div class="p-sig-title">إعداد ومراجعة المنظومة</div>
-          <div class="p-sig-name">م. بولس سمير</div>
-          <div class="p-sig-dots">..............................</div>
-        </div>
-        <div class="p-sig-box">
-          <div class="p-sig-title">الموظف المختص بالاستلام</div>
-          <div class="p-sig-dots" style="margin-top: 18px;">..............................</div>
-        </div>
-        <div class="p-sig-box">
-          <div class="p-sig-title">رئيس قسم شؤون الطلاب</div>
-          <div class="p-sig-dots" style="margin-top: 18px;">..............................</div>
-        </div>
-        <div class="p-sig-box">
-          <div class="p-sig-title">يعتمد، مدير عام إدارة شؤون الطلاب</div>
-          <div class="p-sig-dots" style="margin-top: 18px;">..............................</div>
-        </div>
-      </div>
 
       <!-- تذييل التقرير الرسمي -->
       <div class="print-official-footer">
@@ -2739,7 +2713,6 @@ function printStudentReceiptCleanly(studentId) {
           <div style="text-align: left; font-size: 0.8rem;">
             <div>التاريخ: <strong>${todayStr}</strong></div>
             <div>الوقت: <strong>${timeStr}</strong></div>
-            <div style="color: #1e3a8a; font-weight: bold; margin-top: 2px;">إشراف وتصميم: م. بولس سمير</div>
           </div>
         </div>
 
@@ -3589,9 +3562,9 @@ function printFacultyStatisticsReportCleanly(targetFaculty = null) {
   if (appReportsState.statusFilter && appReportsState.statusFilter !== 'all') statsScopeParts.push('حالة الملف: ' + appReportsState.statusFilter);
   if (appReportsState.genderFilter && appReportsState.genderFilter !== 'all') statsScopeParts.push('النوع: ' + (appReportsState.genderFilter === 'male' ? 'ذكور' : 'إناث'));
   const statsLevelLabel = statsScopeParts.join(' | ');
-  const reportMainTitle = (isSingleFaculty 
+  const reportMainTitle = isSingleFaculty 
     ? `بيان إحصائيات استلام ملفات الطلاب والنوع — ${escapeHtml(targetFaculty)}`
-    : `بيان الإحصائيات الشاملة لكليات الجامعة وتوزيع الحالات والنوع`) + ' — ' + escapeHtml(statsLevelLabel);
+    : `بيان الإحصائيات الشاملة لكليات الجامعة وتوزيع الحالات والنوع`;
 
   const facultyRowsHtml = stats.list.map((f, idx) => {
     const mPct = f.total > 0 ? Math.round((f.males / f.total) * 100) : 0;
@@ -3632,16 +3605,17 @@ function printFacultyStatisticsReportCleanly(targetFaculty = null) {
         </div>
         <div class="p-header-center">
           <img src="assets/lotus_logo.png" alt="شعار جامعة اللوتس" class="p-lotus-logo-img">
-          <h1 class="p-report-main-title">${reportMainTitle}</h1>
           <div class="p-academic-year">العام الجامعي 2026 / 2027 — بيان إحصائي رسمي معتمد</div>
         </div>
         <div class="p-header-left">
           <div class="p-meta-line">تاريخ البيان: <strong>${todayStr}</strong></div>
           <div class="p-meta-line">وقت الطباعة: <strong>${timeStr}</strong></div>
-          <div class="p-meta-line">عدد الكليات: <strong>${stats.list.length} كليات</strong></div>
-          <div class="p-meta-engineer">إشراف وبرمجة: <strong>م. بولس سمير</strong></div>
+          <div class="p-meta-line">إجمالي الصفوف: <strong>${stats.list.length} ${stats.list.length === 1 ? 'كلية واحدة' : (stats.list.length === 2 ? 'كليتان' : (stats.list.length <= 10 ? 'كليات' : 'كلية'))}</strong></div>
         </div>
       </div>
+
+      <!-- عنوان البيان في سطر مستقل تحت الهيدر -->
+      <h1 class="p-report-main-title p-title-standalone">${reportMainTitle}</h1>
 
       <!-- ملخص المؤشرات الإحصائية السريعة للجامعة (KPIs) -->
       <div class="print-kpi-summary-grid">
@@ -3682,10 +3656,8 @@ function printFacultyStatisticsReportCleanly(targetFaculty = null) {
         </div>
       </div>
 
-      <!-- عنوان جدول الكليات -->
-      <div class="p-section-heading">
-        <span>🏛️ بيان إحصائيات كليات الجامعة (توزيع استلام الملفات وحصر الذكور والإناث ونسب الإنجاز):</span>
-      </div>
+      <!-- سطر توضيحي على الجنب فوق الجدول -->
+      <div class="print-scope-line">بيان إحصائيات كليات الجامعة — ${escapeHtml(statsLevelLabel)}</div>
 
       <!-- جدول إحصائيات الكليات المطبوع (صفحة واحدة منسقة) -->
       <table class="print-official-table">
@@ -3704,8 +3676,6 @@ function printFacultyStatisticsReportCleanly(targetFaculty = null) {
         </thead>
         <tbody>
           ${facultyRowsHtml}
-        </tbody>
-        <tfoot>
           <tr class="p-total-row">
             <td colspan="2" style="text-align: center; font-weight: 900;">🏛️ الإجمالي العام لكافة كليات الجامعة</td>
             <td style="text-align: center; font-weight: 900;">${stats.totalAll.toLocaleString()}</td>
@@ -3716,7 +3686,7 @@ function printFacultyStatisticsReportCleanly(targetFaculty = null) {
             <td style="text-align: center; font-weight: 900; color: #be185d;">👩 ${stats.femalesAll.toLocaleString()} <span style="font-size: 7pt;">(${totalFPct}%)</span></td>
             <td style="text-align: center; font-weight: 900; background: #e2e8f0;">${stats.rateAll}%</td>
           </tr>
-        </tfoot>
+        </tbody>
       </table>
 
       <!-- تذييل التقرير الرسمي المطبوع في صفحة واحدة -->
