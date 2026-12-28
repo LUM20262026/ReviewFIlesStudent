@@ -3636,6 +3636,44 @@ body {
     background: #f1f5f9 !important;
   }
 
+  /* بلوك التوقيعات أسفل التقرير */
+  .print-sign-footer {
+    margin-top: 14px !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .p-sig-single {
+    text-align: left !important;
+    font-size: 9.5pt !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+  }
+
+  .p-sig-line-row {
+    display: flex !important;
+    justify-content: space-between !important;
+    font-size: 9.5pt !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+  }
+
+  .p-sig-line-item {
+    width: 45% !important;
+    text-align: center !important;
+  }
+
+  .p-sig-space {
+    height: 20mm !important;
+  }
+
+  .p-sig-center-name {
+    text-align: center !important;
+    font-size: 10pt !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+  }
+
   /* عنوان التقرير في سطر مستقل تحت الهيدر */
   .p-title-standalone {
     text-align: center !important;
@@ -3756,6 +3794,26 @@ body {
   .single-page-stats .p-title-standalone {
     font-size: 10pt !important;
     margin: 1px 0 4px !important;
+  }
+
+  .single-page-stats .print-sign-footer {
+    margin-top: 6px !important;
+  }
+
+  .single-page-stats .p-sig-line-row {
+    font-size: 8pt !important;
+  }
+
+  .single-page-stats .p-sig-single {
+    font-size: 8pt !important;
+  }
+
+  .single-page-stats .p-sig-space {
+    height: 12mm !important;
+  }
+
+  .single-page-stats .p-sig-center-name {
+    font-size: 8.5pt !important;
   }
 
   .single-page-stats .print-official-table {

@@ -2592,7 +2592,6 @@ function printFilteredReportCleanly() {
         <td style="font-size: 8pt;">${escapeHtml(missingStr)}</td>
         <td dir="ltr" style="text-align: right; font-family: monospace;">${escapeHtml(s.phone || '-')}</td>
         <td dir="ltr" style="text-align: right; font-family: monospace;">${escapeHtml(s.parentPhone || '-')}</td>
-        <td style="text-align: center; color: #94a3b8;">................</td>
       </tr>
     `;
   }).join('');
@@ -2625,9 +2624,6 @@ function printFilteredReportCleanly() {
         </div>
       </div>
 
-      <!-- سطر توضيحي مكان شريط الفلاتر (على الجنب، مش في نص الصفحة) -->
-      <div class="print-scope-line">كشف الطلاب الغير مستوفين لشهادة الثانوية العامة أو ما يعادلها</div>
-
       <!-- جدول البيانات الرسمي المطبوع -->
       <table class="print-official-table">
         <thead>
@@ -2642,13 +2638,21 @@ function printFilteredReportCleanly() {
             <th>المستندات الناقصة</th>
             <th style="width: 95px;">هاتف الطالب</th>
             <th style="width: 95px;">هاتف ولي الأمر</th>
-            <th style="width: 75px;">توقيع الموظف</th>
           </tr>
         </thead>
         <tbody>
           ${rowsHtml}
         </tbody>
       </table>
+
+      <!-- بلوك التوقيعات أسفل التقرير -->
+      <div class="print-sign-footer">
+        <div class="p-sig-line-row">
+          <div class="p-sig-line-item">توقيع المختص</div>
+          <div class="p-sig-line-item">توقيع مدير شؤون الطلاب</div>
+        </div>
+        <div class="p-sig-space"></div>
+      </div>
 
       <!-- تذييل التقرير الرسمي -->
       <div class="print-official-footer">
@@ -3688,6 +3692,15 @@ function printFacultyStatisticsReportCleanly(targetFaculty = null) {
           </tr>
         </tbody>
       </table>
+
+      <!-- بلوك التوقيعات أسفل التقرير -->
+      <div class="print-sign-footer">
+        <div class="p-sig-line-row">
+          <div class="p-sig-line-item">توقيع المختص</div>
+          <div class="p-sig-line-item">توقيع مدير شؤون الطلاب</div>
+        </div>
+        <div class="p-sig-space"></div>
+      </div>
 
       <!-- تذييل التقرير الرسمي المطبوع في صفحة واحدة -->
       <div class="print-official-footer">
